@@ -14,14 +14,14 @@
 # points to sub_X and sees the hooks. It has to be run again after every codegen.
 #
 # Usage: py tools/llamadas_directas.py [--deshacer] [--gen <generated folder>] [--enganchadas <list>]
-#   --gen and --enganchadas: for the tree of another edition (tools/editions/crear_arbol.py), with the
+#   --gen and --enganchadas: for the tree of another edition, with the
 #   list of hooked addresses of the Spanish edition already translated.
 import os
 import re
 import sys
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GEN = os.path.join(RAIZ, 'nfsmw_pal', 'generated', 'default')
+GEN = os.path.join(RAIZ, 'halo3', 'generated', 'default')
 
 
 def fuentes(juego):

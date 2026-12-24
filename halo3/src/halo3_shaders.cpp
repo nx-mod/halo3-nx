@@ -4,7 +4,7 @@
 
 #include <rex/logging.h>
 
-#include "../../nfsmw_pal/src/nfsmw_shader_library.h"  // the library file format (NFS's; to move into the SDK)
+#include "halo3_shader_library.h"  // the library file format
 #if HALO3_DEKO3D
 #include "halo3_traductor.h"
 #endif

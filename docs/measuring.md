@@ -131,7 +131,7 @@ tells how long the GPU work in between took.
   but makes the worst frames worse (minimum 16.3 FPS against 21). The idea was closed, but with the right numbers.
 - **When a measured section costs ten times what its code can cost, it is a bug.** For six builds, a recording stage
   showed 12-53 ms for about twenty Vulkan calls. Splitting it into four timers found the cause in one test: the
-  swapchain was being recreated every frame (see [performance-history.md](performance-history.md)).
+  swapchain was being recreated every frame (see `performance-history.md`).
 
 ## Frame pacing: the mean is not what the player feels
 

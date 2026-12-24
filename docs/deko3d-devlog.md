@@ -1,7 +1,7 @@
 # deko3d port: development log
 
 What was done to move the Switch renderer from NVK (Mesa) to deko3d, in order, with what each console run showed and
-why each decision was taken. The plan and the background are in [HowToDeko3d.md](HowToDeko3d.md); its phase names
+why each decision was taken. The plan and the background are in `HowToDeko3d.md`; its phase names
 (P0-P5) are used here. Newest entries are at the bottom.
 
 All of this is on the branch `deko3d-implementation`, uncommitted unless an entry says otherwise. The console logs,
@@ -56,7 +56,7 @@ wanted for a comparison, is set by hand with the console's clock overlay.
 ## 2026-10-08: P0, the shader path
 
 Done on the PC with the real shader library of the PAL Spanish disc. Details and figures are in
-[HowToDeko3d.md](HowToDeko3d.md), section 0.
+`HowToDeko3d.md`, section 0.
 
 - XenosRecomp gets a deko3d mode (`printDeko3dConstants`, `NFSMW_DEKO3D` in `shader_common.h`): fixed texture slots,
   no descriptor heaps, no push constants, no 64-bit integers, and no `-fvk-invert-y` (deko3d's clip-space y points
@@ -137,7 +137,7 @@ resolves, clears, the output pass with the game's gamma ramp, the DKSH cache fil
 (each draw), `nfsmw_dk_texturas.cpp` (textures, samplers, descriptors). `nfsmw_dk_presentador.cpp` gained
 `CaptureGuestOutput`, so the existing PNG captures (`nfsmw_captura_cada_s`) work on deko3d.
 
-Rules learned while writing it (all in [HowToDeko3d.md](HowToDeko3d.md) sections 5-6): flip with the viewport
+Rules learned while writing it (all in `HowToDeko3d.md` sections 5-6): flip with the viewport
 swizzle, never a negative viewport height; clears respect the scissor; Full barriers around copy-engine transfers;
 descriptors written with `dkCmdBufPushData` only; `DkCompareOp` and `DkStencilOp` are the Xenos value + 1;
 `DkImageSwizzle` is the Vulkan swizzle − 1; `dkCmdBufCopyBufferToImage` takes the rectangle in texels and `DkCopyBuf`
@@ -200,7 +200,7 @@ Fix (2026-10-09):
 - `Nucleo` keeps the last 256 bytes of every command memory piece (`kHolguraComandos`) out of what it tells deko3d,
   so any other entry point that writes more than it reserves lands in memory nothing reuses.
 
-Also in [HowToDeko3d.md](HowToDeko3d.md), section 6, item 17.
+Also in `HowToDeko3d.md`, section 6, item 17.
 
 #### The 3D image is far too bright
 
@@ -213,7 +213,7 @@ into guest memory (`LeerResuelta`, `EscribirLecturas`). The deko3d backend did n
 took the scene for very dark, and opened the exposure all the way. The project had already written down this exact
 symptom for the emulated renderer (`nfsmw_pal/src/nfsmw_app.h`, `readback_resolve`; `docs/native-renderer.md`).
 
-Fix (2026-10-09), [HowToDeko3d.md](HowToDeko3d.md) section 5.7:
+Fix (2026-10-09), `HowToDeko3d.md` section 5.7:
 
 - `RenderDk::LeerResuelta` copies each resolved rectangle of up to `nfsmw_nativo_leer_resueltas_texels` texels (4,096
   by default, the same setting as the Vulkan build) with `dkCmdBufCopyImageToBuffer` into a CPU-cached, GPU-uncached
@@ -256,7 +256,7 @@ The race (17:17-17:24), debug library, **stock clocks** (CPU 1020, GPU 307.2 MHz
 
 For reference, the released NVK build averages 32-35 fps in races, but with the GPU profile (CPU 1224, GPU 460.8
 MHz). At true stock clocks the only NVK figure on record is 26.0 fps, from before most of its CPU and GPU work
-([performance-history.md](performance-history.md), step 3). The released NVK build has not been measured at stock
+(`performance-history.md`, step 3). The released NVK build has not been measured at stock
 clocks: that run, on the same race, is the baseline to beat. This run is not comparable yet either: debug library,
 and several race features missing (P2b).
 

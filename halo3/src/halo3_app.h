@@ -59,7 +59,7 @@ class Halo3App : public rex::ReXApp {
   //   3. the folder itself, if it holds default.xex
   //   4. elsewhere than the Switch, an .iso, the first in alphabetical order
   // Left empty if none is found: the SDK then says what is missing. Runs before
-  // the config file is read, as in nfsmw (see nfsmw_pal/src/nfsmw_app.h).
+  // the config file is read, as in nfsmw (nfsmw_app.h in the tag multi-game-final).
   void OnConfigurePaths(rex::PathConfig& paths) override {
     // No shader compiled on the spot (it held the ring thread for seconds): before the config file is read, so
     // halo3.toml can still change it.

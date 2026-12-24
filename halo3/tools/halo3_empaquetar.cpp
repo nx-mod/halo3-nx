@@ -1,9 +1,9 @@
 // Packs Halo 3's shader library: each original container (2008 layout, no constant table) with its validated
-// SPIR-V, in the format of nfsmw_pal/src/nfsmw_shader_library.h. The same as shaders/nfsmw_empaquetar.cpp without
+// SPIR-V, in the format of halo3/src/halo3_shader_library.h. The same as NFS's packer without
 // its 2005 conversion. Containers whose SPIR-V is missing (DXC refused them) are left out and counted.
 //
 //   halo3_empaquetar <contenedores> <spirv validados> <salida nueva>
-#include "../../nfsmw_pal/src/nfsmw_shader_library.h"
+#include "../src/halo3_shader_library.h"
 
 #include <algorithm>
 #include <cstdio>

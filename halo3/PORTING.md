@@ -4,8 +4,6 @@ What it took to bring Halo 3 into this repository, in the order it was done. Eac
 the next game (ODST, Reach, ...) can follow the same path. Most steps are not about Halo: they are what any game
 meets on this SDK. Updated as the port goes on.
 
-For the general route, read [docs/porting-another-game.md](../docs/porting-another-game.md) first. This file is
-the concrete record of one port.
 
 ## Boots on the Switch so far
 
@@ -94,10 +92,9 @@ game, and its per-DLL maps) minus ReXGlue's own table. The difference is declare
 The deko3d build has no Xenos emulation plugin. Without any graphics system the runtime drops the game's `Vd*` calls
 (`no GPU emulation loaded`), and the render thread waits forever for the GPU to read its command ring.
 
-`src/halo3_gpu.cpp` stands in for the GPU, following NFS's native renderer (`nfsmw_pal/src/nfsmw_nativo_sistema.cpp`)
+`src/halo3_gpu.cpp` stands in for the GPU, following NFS's native renderer (tag `multi-game-final`, `nfsmw_pal/src/nfsmw_nativo_sistema.cpp`)
 and the SDK's command processor: MMIO registers, the ring read pointer, vblank and ring interrupts, and the GPU's
-writes to memory. It is installed from `OnPreSetup` in `src/halo3_app.h`. It draws nothing yet; every 10 s it logs
-swaps, draws and packets, so the log shows whether the game advances. The deko3d renderer will be built on it.
+writes to memory. It is installed from `OnPreSetup` in `src/halo3_app.h`. How it draws: [RENDERER.md](RENDERER.md).
 
 ## 6. Fibers
 
@@ -231,7 +228,7 @@ boot, main menu (heard, not seen), input with click sounds, and into a game's in
 
 ## 14. Frame rate in a match
 
-In a match the game ran at 7-8 frames/s with the GPU busy ~40 ms of a ~125 ms frame (`[deko3d]` report in
+Measured before the renderer work of 2026-10-28 to 10-30. In a match the game ran at 7-8 frames/s with the GPU busy ~40 ms of a ~125 ms frame (`[deko3d]` report in
 `halo3.log`): the CPU sets the pace, and the game's main thread (`MAIN_THREAD`, 60 % CPU, no other wait) is the
 critical path. Its stack samples, symbolized with the ELF of the same build (keep a copy of each uploaded ELF:
 `~/archive/halo3-elf/`), gave:
@@ -281,18 +278,8 @@ critical path. Its stack samples, symbolized with the ELF of the same build (kee
 
 ## Still open
 
-- **Picture.** Nothing is drawn yet. `halo3_gpu.cpp` sends only copy-mode draws (resolves/clears) to the deko
-  renderer; geometry draws are counted and dropped — there is no `PeticionDibujo` path (shader `IM_LOAD` tracking,
-  translated VS/PS, constant/fetch generations) like NFS's `nfsmw_nativo_sistema.cpp` `DibujarNativo`. The ~1
-  resolve per frame that does arrive is rejected (`c110`): Halo renders into color format 10,
-  `k_2_10_10_10_AS_10_10_10_10`, and both the resolve gate (`destinos.cpp` `Copiar`) and the draw gate
-  (`dibujos.cpp`) accept only 8_8_8_8. So `Presentar` finds no resolved texture at the swap base (`04E20000`) and the
-  screen stays white/black (the ImGui overlay presents fine). Next: move NFS's ring→draw machinery into the SDK and
-  feed halo3's draws through it; support 2_10_10_10 targets. (The Bungie-splash `frame_NNN.png` and `H3_*` logs
-  found in `sdmc:/halo3-nx/` were written by the XenonRecomp archive build, not this one.)
 - **Audio static** early in the load (not the storm, not clipping: `muestras saturadas` = 0). Sparse/incomplete feed
   while loading; suspect per-voice resampling to 48 kHz. Needs a PCM dump to pin down.
-- **Deep crash** when actually starting a match (a new, much-later fault than the storm crashes).
 - **Load time**: long. Lead from the sibling ports: compile shaders / offload work off the game thread in the
   background.
 - `cache0:` / `cache1:` (the 360's cache partition) are left unmounted, as upstream does; the game reads from the

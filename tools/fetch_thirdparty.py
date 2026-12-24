@@ -4,7 +4,7 @@ sdk/thirdparty only carries the files this port changed (see THIRD_PARTY_NOTICES
 ReXGlue SDK release this port is based on and its submodules. This script clones that release with its submodules
 into a temporary folder and copies every file that sdk/thirdparty does not have yet; files already there are kept.
 
-The deko3d renderer (docs/HowToDeko3d.md) needs two more, fetched the same way at fixed commits:
+The deko3d renderer needs two more, fetched the same way at fixed commits:
   - SPIRV-Cross, which turns the deko3d shader library's SPIR-V into GLSL (sdk/thirdparty/SPIRV-Cross);
   - uam, devkitPro's GLSL to DKSH compiler, as SwitchWakerHD vendors it: built with CMake as a library, with the
     seven patches of its PATCHES.md (sdk/thirdparty/uam).

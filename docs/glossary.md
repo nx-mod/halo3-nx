@@ -158,7 +158,7 @@ A modern graphics API: a standard way for programs to talk to the GPU. The port 
 ### Mesa
 
 A big open source project that contains many graphics drivers. [NVK](#nvk) and [NAK](#nak) are part of it. This port
-uses a version of Mesa that runs on the Switch (mesa-switch). See [mesa.md](mesa.md).
+uses a version of Mesa that runs on the Switch (mesa-switch). See `mesa.md`.
 
 ### NVK
 
@@ -271,4 +271,4 @@ category. The main README explains it.
 ### Edition
 
 A version of the game for one region or language: PAL Spanish, NTSC-U, and so on. Each edition has a different
-`default.xex`, so each one needs its own NRO. See [editions.md](editions.md).
+`default.xex`, so each one needs its own NRO. See `editions.md`.

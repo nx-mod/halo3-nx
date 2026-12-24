@@ -11,7 +11,7 @@
 //     4. GPU writes to memory (MEM_WRITE, COND_WRITE, REG_TO_MEM, EVENT_WRITE_*, scratch registers), as in
 //        the SDK's graphics/command_processor.cpp. Occlusion queries report 1000 samples, like the SDK.
 //   Draws, copies and Swaps are counted, not drawn yet. The deko3d renderer will be built on this ring reader,
-//   as NFS's is (nfsmw_pal/src/nfsmw_nativo_sistema.cpp, which this follows).
+//   as NFS's is (nfsmw_nativo_sistema.cpp in the tag multi-game-final, which this follows).
 //
 // Presentation (the deko3d build): the SDK's deko3d provider and presenter (rex/ui/deko3d/presentador.h). ReXApp
 // sees them and sets up the window and the ImGui overlay as usual; until the renderer refreshes the guest output,
@@ -57,7 +57,7 @@
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #if HALO3_DEKO3D
-#include "../../nfsmw_pal/src/nfsmw_nativo_captura.h"  // PNG captures (nfsmw_captura_cada_s); to move into the SDK
+#include "halo3_captura.h"  // PNG captures (nfsmw_captura_cada_s)
 #include <rex/ui/deko3d/presentador.h>
 #include <rex/x360/deko/destinos.h>
 #include <rex/x360/decodificador.h>

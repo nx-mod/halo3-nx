@@ -35,7 +35,7 @@ While playing, the renderer finds the pixel shader of each draw by its microcode
 that way**: when the game's Direct3D uses a vertex shader, it changes its microcode on the spot (it reorders the
 instructions that read the vertices, rewrites how they read them for each vertex layout, and replaces the outputs the
 pixel shader does not use). So the renderer [hooks](glossary.md#hook) the functions that create shaders and notes which
-original container each one comes from (see [native-renderer.md](native-renderer.md)).
+original container each one comes from (see `native-renderer.md`).
 
 Small variations of a shader are chosen with **specialization constants** (values fixed when the pipeline is created)
 instead of separate shaders: the alpha test comparison, whether the constants come from a buffer, whether 1/size of the
@@ -65,7 +65,7 @@ Each of these caused a visible defect before it was found.
 ## Changes that made the shaders faster
 
 On the console, the GPU's limit was shading pixels (at 307.2 MHz in handheld mode for most of the project, see
-[performance-history.md](performance-history.md)), so the quality of the translated shaders matters directly.
+`performance-history.md`), so the quality of the translated shaders matters directly.
 
 ### Constants through a uniform buffer
 
@@ -127,7 +127,7 @@ what it depends on.
 On the Switch, the sea was black in one area of the map, and fine on the PC. The water shader does
 `saturate(r8.x - 0.4)`: a subtraction, then a clamp to the range 0-1. The constant 0.4 does not fit in the short form of
 the instruction, so NAK chose `FADD32I`, which on this GPU generation (SM50) has no clamp bit, and silently dropped the
-clamp (`.SAT`). The fix is in NAK's SM50 part (see [mesa.md](mesa.md)).
+clamp (`.SAT`). The fix is in NAK's SM50 part (see `mesa.md`).
 
 It was found by taking the compiled shader out of the pipeline cache and disassembling it, after diagnostic shaders
 showed that everything except the final color was right.

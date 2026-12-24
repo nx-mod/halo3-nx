@@ -38,7 +38,8 @@ __pycache__/
 *.pyc
 .vs/
 .vscode/
-# Edition trees made by tools/editions/crear_arbol.py (generated, as upstream app_*/)
+# Leftovers of the NFS trees (tag multi-game-final)
+nfsmw_pal/
 app_*/
 nfsmw_usa/
 nfsmw_jpn/

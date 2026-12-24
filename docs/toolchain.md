@@ -149,7 +149,7 @@ Traps, each of which cost a build:
 **Using the profile for another edition.** Other [editions](glossary.md#edition) of the game are different programs,
 with their functions at other addresses, so the function names are different. `tools/editions` translates the profile
 of the main edition to another one: it renames the counters of each function using the address map between the two
-programs. The other edition is then built from the same folder paths as the main one. See [editions.md](editions.md).
+programs. The other edition is then built from the same folder paths as the main one. See `editions.md`.
 
 ## Function ordering
 
@@ -194,7 +194,7 @@ against 1,743).
 
 ## Rebuilding the Vulkan driver
 
-The NRO includes Mesa, taken from an SDK folder on your PC (see [mesa.md](mesa.md) and
-[mesa/README.md](../mesa/README.md)). After you install a new build of the driver, **delete the linked program**
+The NRO includes Mesa, taken from an SDK folder on your PC (see `mesa.md` and
+`mesa/README.md`). After you install a new build of the driver, **delete the linked program**
 before you build the NRO. Ninja does not watch that library, so it says "no work to do" and packs the old driver.
 Check that the new code is really in the program, for example by looking for a text that only the new code has.
