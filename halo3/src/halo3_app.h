@@ -16,11 +16,18 @@
 #include <rex/ui/overlay/debug_overlay.h>
 
 #include "halo3_gpu.h"
+#include "halo3_first_run.h"
 
 #include <rex/cvar.h>
 
 #if HALO3_DEKO3D
 REXCVAR_DECLARE(bool, deko_compilar_solo_en_fondo);
+REXCVAR_DECLARE(bool, deko_destinos_flotantes);
+REXCVAR_DECLARE(bool, nfsmw_sombras_sin_vegetacion);
+REXCVAR_DECLARE(bool, nfsmw_nativo_frontal_perezoso);
+REXCVAR_DECLARE(int32_t, nfsmw_nativo_sombras_sesgo_pendiente);
+REXCVAR_DECLARE(bool, nfsmw_nativo_sombra_minimo);
+REXCVAR_DECLARE(bool, nfsmw_nativo_cielo_aplazado);
 #endif
 #include <rex/filesystem/disc_image_extract.h>
 #include <rex/filesystem/first_launch.h>
@@ -41,6 +48,10 @@ class Halo3App : public rex::ReXApp {
   // The debug overlay's "Guest: N FPS (ms)", from the game's presents (as NFS's).
   void OnPostSetup() override {
     SetGuestFrameStats([] { return rex::ui::MuestrearFotogramas(halo3::gpu::g_swaps.load(std::memory_order_relaxed)); });
+  }
+
+  void OnPostLaunchModule(rex::system::XThread*) override {
+    halo3::first_run::EscribirIcono(*runtime()->kernel_state(), rex::filesystem::GetExecutableFolder());
   }
 
   void OnPreSetup(rex::RuntimeConfig& config) override {
@@ -65,7 +76,20 @@ class Halo3App : public rex::ReXApp {
     // halo3.toml can still change it.
 #if HALO3_DEKO3D
     REXCVAR_SET(deko_compilar_solo_en_fondo, true);
+    // Halo 3's light goes past 1.0: in 8-bit targets it clips to white and breaks into coloured bands.
+    REXCVAR_SET(deko_destinos_flotantes, true);
+    // A Need for Speed shortcut: it drops every draw that writes no color and tests alpha (leaves in shadow maps).
+    REXCVAR_SET(nfsmw_sombras_sin_vegetacion, false);
+    // Another: it paints the finished frame without copying it to its texture. Halo 3's loading screens draw that
+    // texture into the next frame, and got an older one.
+    REXCVAR_SET(nfsmw_nativo_frontal_perezoso, false);
+    // And those that guess at its shadow map, cars and sky dome by size alone (a depth-only target 1600 or wider, a
+    // 480-index draw): Halo 3's 4x targets are 2320 wide, and got a depth bias it never asked for.
+    REXCVAR_SET(nfsmw_nativo_sombras_sesgo_pendiente, 0);
+    REXCVAR_SET(nfsmw_nativo_sombra_minimo, false);
+    REXCVAR_SET(nfsmw_nativo_cielo_aplazado, false);
 #endif
+    halo3::first_run::EscribirAjustes(paths.config_path);
     if (!paths.game_data_root.empty()) {
       return;
     }

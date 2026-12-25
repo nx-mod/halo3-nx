@@ -17,11 +17,13 @@
 #include <rex/filesystem.h>
 #include <rex/ui/deko3d/glsl.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 REXCVAR_DEFINE_BOOL(halo3_volcar_shaders, false, "Halo3",
                     "Diagnostic: write each translated shader (GLSL and raw microcode) to shaders_glsl/ beside the NRO, "
@@ -35,10 +37,10 @@ REXCVAR_DEFINE_BOOL(halo3_volcar_forma_general, false, "Halo3",
                     "Diagnostic: every shader translated in the general form (a switch on pc) to shaders_glsl/, its "
                     "GLSL and microcode, to study on the PC why it cannot be structured")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-REXCVAR_DEFINE_INT32(halo3_bucles_estructurados_etapas, 0, "Halo3",
-                     "Testing: loops with jumps as structured loops by stage: 0 none (unless halo3_bucles_estructurados), "
-                     "1 all, 2 pixel shaders only, 3 vertex shaders only (to find the shader whose structured form hung "
-                     "the GPU)")
+REXCVAR_DEFINE_INT32(halo3_bucles_estructurados_etapas, 2, "Halo3",
+                     "Loops with jumps as structured loops, much cheaper on the GPU, by stage: 0 none (unless "
+                     "halo3_bucles_estructurados), 1 all, 2 pixel shaders only, 3 vertex shaders only (1 and 3 untested "
+                     "since a GPU fault)")
     .range(0, 3)
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(halo3_bucles_estructurados, false, "Halo3",
@@ -74,6 +76,22 @@ uint32_t HuellaPreludio() {
   return uint32_t(h ^ (h >> 32)) | 1u;  // never 0, which means no stamp
 }
 
+// The large exporting vertex shaders the shader pack has compiled whole (shaderpack_large.txt beside the program: one
+// microcode hash a line, in hexadecimal). The console cannot compile those itself.
+static bool EnPaqueteGrandes(uint64_t huella) {
+  static const std::vector<uint64_t> huellas = [] {
+    std::vector<uint64_t> lista;
+    const std::string ruta = (rex::filesystem::GetExecutableFolder() / "shaderpack_large.txt").string();
+    if (FILE* f = std::fopen(ruta.c_str(), "r")) {
+      unsigned long long h = 0;
+      while (lista.size() < 256 && std::fscanf(f, "%llx", &h) == 1) lista.push_back(h);
+      std::fclose(f);
+    }
+    return lista;
+  }();
+  return std::find(huellas.begin(), huellas.end(), huella) != huellas.end();
+}
+
 bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, uint32_t interpoladores,
                          uint32_t posicion_pixel, rex::x360::EntradaShader& e, std::string& error) {
   if (microcodigo.empty() || microcodigo.size() > 0x10000) {
@@ -86,7 +104,9 @@ bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, u
     static const bool todos = REXCVAR_GET(halo3_bucles_estructurados);
     static const int32_t etapas = REXCVAR_GET(halo3_bucles_estructurados_etapas);
     const bool bucles = todos || etapas == 1 || (etapas == 2 && !vertices) || (etapas == 3 && vertices);
-    texto = nucleo::Traducir(vertices, microcodigo, kPreludioGlsl, salidas, interpoladores, bucles, posicion_pixel);
+    texto = nucleo::Traducir(vertices, microcodigo, kPreludioGlsl, salidas, interpoladores, bucles, posicion_pixel,
+                             vertices && microcodigo.size() > nucleo::kPalabrasMaxExportacion &&
+                                 EnPaqueteGrandes(XXH3_64bits(microcodigo.data(), microcodigo.size_bytes())));
   } catch (const std::exception& excepcion) {
     error = excepcion.what();
     return false;

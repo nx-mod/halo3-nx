@@ -28,6 +28,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
@@ -63,9 +64,14 @@
 #include <rex/x360/decodificador.h>
 #endif
 
+#if REX_PLATFORM_SWITCH
+extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/core/threading_switch.cpp
+#endif
+
 namespace halo3::gpu {
 
 std::atomic<uint64_t> g_swaps{0};
+
 namespace {
 
 namespace xenos = rex::graphics::xenos;
@@ -142,8 +148,25 @@ uint32_t ConstantBase(uint32_t type_index) {
 REXCVAR_DEFINE_BOOL(halo3_usar_biblioteca_shaders, false, "Halo3",
                     "Use halo3_shaders_dk.nfsp beside the NRO for the shaders it has (off = translate every shader)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-REXCVAR_DEFINE_BOOL(halo3_dibujar_geometria, false, "Halo3",
-                    "Send geometry draws to the deko3d renderer (testing; off = the menu runs as before drawing)")
+REXCVAR_DEFINE_BOOL(halo3_dibujar_geometria, true, "Halo3",
+                    "Send geometry draws to the deko3d renderer (off = nothing is drawn, for testing)")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
+// The front buffer reaches the output already gamma-encoded, and the ramp the game loads (0 60 186 454 1021 of 1023 at
+// 0 64 128 192 255) darkens it far too much. By default the output applies only the console's own display correction,
+// the ramp Direct3D loads before the game's (0 196 467 748 1023), with halo3_brightness on top.
+REXCVAR_DEFINE_DOUBLE(halo3_brightness, 1.0, "Halo3", "Picture brightness: 1.0 normal, above brighter, below darker")
+    .range(0.5, 2.0);
+REXCVAR_DEFINE_BOOL(halo3_motion_blur, true, "Halo3",
+                    "The game's motion blur, as on the Xbox 360. false = off, about 5 ms of GPU time less a frame at "
+                    "307 MHz");
+REXCVAR_DEFINE_BOOL(halo3_game_ramp, false, "Halo3", "Use the gamma ramp the game loads as it is (dark; testing)");
+
+// The ring thread's Horizon priority. The SDK starts it at 0x2C, the same as the vblank thread and the presenter, and
+// Horizon does not time-slice threads of equal priority above 0x3B: a busy ring kept them waiting for a core. One step
+// lower lets them in (measured on NFS: only half of its frames reached the screen before).
+REXCVAR_DEFINE_INT32(halo3_anillo_prioridad, 0x2D, "Halo3",
+                     "Switch: priority of the thread that reads the GPU command ring (0x2C-0x3B; 0 = the SDK's, 0x2C)")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
 class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
@@ -429,6 +452,14 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
   }
 
+  // The console's display correction for a television (sRGB values to BT.709's curve), after the brightness setting.
+  static float CorreccionPantalla(float valor) {
+    const double brillo = std::clamp(double(REXCVAR_GET(halo3_brightness)), 0.5, 2.0);
+    const double v = std::pow(double(valor), 1.0 / brillo);
+    const double lineal = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+    return float(lineal < 0.018 ? 4.5 * lineal : 1.099 * std::pow(lineal, 0.45) - 0.099);
+  }
+
   // At each swap: the ramp for the front buffer's format, sent to the renderer when it or the choice changes.
   void AplicarRampa(uint32_t formato_frontal) {
     const bool pwl = formato_frontal == 7 || formato_frontal == 54;  // k_2_10_10_10 (+ _AS_16_16_16_16)
@@ -440,7 +471,13 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     std::array<std::array<uint16_t, 3>, 256> tabla = rampa_256_;
     if (pwl) {
       // The output table is indexed by the 8-bit frame value; the PWL takes the 10-bit one.
+      const bool del_juego = REXCVAR_GET(halo3_game_ramp);
       for (uint32_t i = 0; i < 256; ++i) {
+        if (!del_juego) {
+          const float salida = CorreccionPantalla(float(i) / 255.0f);
+          tabla[i].fill(uint16_t(std::clamp(salida, 0.0f, 1.0f) * 1023.0f + 0.5f));
+          continue;
+        }
         const uint32_t v = (i * 1023 + 127) / 255;
         for (uint32_t c = 0; c < 3; ++c) {
           const EntradaPwl& e = rampa_pwl_[v >> 3][c];
@@ -607,6 +644,12 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   }
 
   int RingLoop() {
+#if REX_PLATFORM_SWITCH
+    if (const int32_t priority = REXCVAR_GET(halo3_anillo_prioridad); priority >= 0x2C && priority <= 0x3B) {
+      const bool ok = RexSwitchSetCurrentThreadPriorityOk(priority);
+      REXLOG_INFO("[gpu] ring thread at priority {:#x}{}", priority, ok ? "" : " (refused)");
+    }
+#endif
     uint32_t read = 0;
     uint32_t generation = 0;
     while (active_.load(std::memory_order_acquire)) {
@@ -1020,6 +1063,12 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           peticion.sucio_constantes = sucio_constantes_;
           peticion.generacion_fetch = generacion_fetch_;
           peticion.generacion_encuadre = generacion_encuadre_;
+          // The motion blur's pixel shader, by its microcode's hash: it draws over the scene it reads, so without it the
+          // scene stays as it was.
+          constexpr uint64_t kDesenfoqueMovimiento = 0x4003ED81D05F7A79ull;
+          if (peticion.ps && peticion.ps->huella == kDesenfoqueMovimiento && !REXCVAR_GET(halo3_motion_blur)) {
+            break;
+          }
           if (destinos_->Dibujar(peticion)) {
             ++dibujados_;
           }
@@ -1076,6 +1125,9 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     if (end_via_z_pass || end_via_z_fail) {
       counts->ZPass_A = kFakeSampleCount;
       counts->Total_A = kFakeSampleCount;
+      if (++consultas_oclusion_ == 1 || consultas_oclusion_ % 10000 == 0) {
+        REXLOG_INFO("[gpu] occlusion queries answered as visible: {}", consultas_oclusion_);
+      }
     }
   }
 
@@ -1109,7 +1161,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     const rex::x360::EntradaShader* vs = nullptr;
     const rex::x360::EntradaShader* ps = nullptr;
   } par_;
-  uint64_t dibujados_ = 0, sin_shaders_ = 0;
+  uint64_t dibujados_ = 0, sin_shaders_ = 0, consultas_oclusion_ = 0;
 
   void Identify(uint32_t type) {
     static const bool dibujar = REXCVAR_GET(halo3_dibujar_geometria);

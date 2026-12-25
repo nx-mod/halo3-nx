@@ -24,6 +24,9 @@ Drawing needs `halo3_dibujar_geometria = true`.
 | 4x MSAA | Large passes draw into real 4x images, synced lazily |
 | Memory export | Particles, light tests and water write to guest memory; dropped in shaders over 1,000 words |
 | Shaders | Pixel position register (`param_gen`), signed vertex and texture formats, only the written outputs declared |
+- **`getGradients`** (the HUD icons, the motion tracker and the crosshair) and the **offsets of 3D fetches** (the layers
+  of the lightmaps): the translator skipped both. It now prints a warning for any texture instruction it does not know.
+- **Video planes** are checked for changes every frame: checked at different times, the splash faded in green and blue.
 
 ## GPU costs found
 
@@ -46,7 +49,12 @@ Measured before the fix of each row. Nothing has been measured since the last of
 | `deko_exportacion_memoria` | true | Memory export |
 | `deko_fotogramas_en_vuelo` | 1 | Frames recorded ahead of the GPU |
 | `deko_destinos_flotantes` | false | Float render targets for the HDR chain (testing) |
-| `halo3_bucles_estructurados` | false | Structured shader loops: faster, hit a GPU fault (testing) |
+| `halo3_bucles_estructurados_etapas` | 2 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |
+| `halo3_motion_blur` | true | The game's motion blur |
+| `deko_frontal_10_bits` | true | The finished frame in 10 bits a channel, as on the Xbox 360 |
+| `deko_exponente_texturas` | true | The power of two each texture is scaled by when read |
+| `deko_parches` | true | Triangle patches with adaptive tessellation: the water |
+| `deko_anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
 | `halo3_usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
 
 Diagnostics: `halo3_volcar_shaders`, `halo3_volcar_numeros`, `halo3_volcar_forma_general`, `deko_ver_resueltas`,

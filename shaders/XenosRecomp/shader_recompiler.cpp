@@ -366,8 +366,48 @@ void ShaderRecompiler::recompile(const VertexFetchInstruction& instr, uint32_t a
 
 void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicubic)
 {
-    if (instr.opcode != FetchOpcode::TextureFetch && instr.opcode != FetchOpcode::GetTextureWeights)
+#ifdef XENOS_GLSL
+    // getGradients (HLSL's ddx/ddy): {ddx x, ddy x, ddx y, ddy y} of the source, per guest pixel. Halo 3's HUD icons take
+    // four samples around the pixel with it; without it their offsets were whatever the register held.
+    if (instr.opcode == FetchOpcode::GetTextureGradients && isPixelShader)
+    {
+        if (instr.isPredicated)
+            abrirPredicado(instr.predCondition);
+        else
+            cerrarPredicado();
+        const size_t marca = out.size();
+        bool escribe = false;
+        for (size_t i = 0; i < 4; i++)
+        {
+            const auto sw = getDestSwizzle(instr.dstSwizzle, i);
+            escribe |= sw >= FetchDestinationSwizzle::X && sw <= FetchDestinationSwizzle::W;
+        }
+        if (escribe)
+        {
+            const char a = SWIZZLES[instr.srcSwizzle & 0x3], b = SWIZZLES[(instr.srcSwizzle >> 2) & 0x3];
+            indent();
+            print("r{}.", instr.dstRegister);
+            printDstSwizzle(instr.dstSwizzle, false);
+            print(" = (g_EscalaPixel * float4(dFdx(r{0}.{1}), dFdy(r{0}.{1}), dFdx(r{0}.{2}), dFdy(r{0}.{2}))).", instr.srcRegister, a, b);
+            printDstSwizzle(instr.dstSwizzle, true);
+            out += ";\n";
+        }
+        printDstSwizzle01(instr.dstRegister, instr.dstSwizzle);
+        cerrarSiEscribePredicado(marca);
         return;
+    }
+#endif
+    if (instr.opcode != FetchOpcode::TextureFetch && instr.opcode != FetchOpcode::GetTextureWeights)
+    {
+        // Never in silence: a dropped instruction leaves its register with an unrelated value.
+        static uint32_t vistos = 0;
+        if (const uint32_t bit = 1u << uint32_t(instr.opcode); !(vistos & bit))
+        {
+            vistos |= bit;
+            std::fprintf(stderr, "[xenos] texture instruction %u is not translated\n", uint32_t(instr.opcode));
+        }
+        return;
+    }
 
     if (instr.isPredicated)
         abrirPredicado(instr.predCondition);
@@ -501,6 +541,10 @@ void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicu
 #ifdef XENOS_GLSL
     if (desnormalizadas)
         out += ")";
+    // The offset of a 3D fetch, in half texels like the 2D one: Halo 3 reads the layers of its lightmaps with offsetZ.
+    if (instr.dimension == TextureDimension::Texture3D && (instr.offsetX || instr.offsetY || instr.offsetZ))
+        print(" + float3({}, {}, {}) / float3(textureSize({}_Texture3DDescriptorIndex, 0))", instr.offsetX * 0.5f,
+            instr.offsetY * 0.5f, instr.offsetZ * 0.5f, constNamePtr);
 #endif
 
     switch (instr.dimension)

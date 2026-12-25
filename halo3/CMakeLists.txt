@@ -19,6 +19,8 @@ set(HALO3_SOURCES
     src/halo3_shader_library.cpp  # the library file format
     src/halo3_captura.cpp  # PNG captures for testing
     src/halo3_hooks.cpp
+    src/halo3_mixer.cpp
+    src/halo3_first_run.cpp  # halo3.toml and icon.jpg, made once
 )
 
 if(WIN32)
@@ -51,7 +53,30 @@ endif()
 # Built with -DREXGLUE_SWITCH_DEKO3D=ON: no Xenos emulation plugin. src/halo3_gpu.cpp stands in for the GPU;
 # until the deko3d renderer is in, nothing is drawn and the game's progress is in the log.
 if(REXGLUE_PLATFORM_SWITCH)
-    # Homebrew menu icon: the game's own title image as a 256x256 JPEG, made from your disc (assets/ is ignored):
+    # Link-time optimization of the recompiled game and this port (not the SDK libraries): with the direct calls of
+    # tools/llamadas_directas.py the compiler can inline game functions across files. -flto=2: more jobs need more
+    # memory than a phone or a small PC has.
+    option(HALO3_LTO "Link-time optimization of the game's code" OFF)
+    if(HALO3_LTO)
+        foreach(_target halo3_recomp halo3)
+            if(TARGET ${_target})
+                target_compile_options(${_target} PRIVATE -flto -fno-fat-lto-objects)
+            endif()
+        endforeach()
+        target_link_options(halo3 PRIVATE -flto=2 -flto-partition=balanced)
+    endif()
+    # Plain guest memory accesses instead of volatile ones, with a compiler barrier per loop turn. Needs the step
+    # tools/guest_memory.py on the generated code (tools/codegen.sh runs it).
+    option(HALO3_PLAIN_MEMORY "Recompiled code accesses guest memory without volatile" OFF)
+    if(HALO3_PLAIN_MEMORY)
+        file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/generated/default/halo3_pch.h" _plain REGEX "REX_PLAIN_MEMORY")
+        if(NOT _plain)
+            message(FATAL_ERROR "HALO3_PLAIN_MEMORY: run tools/guest_memory.py --gen halo3/generated/default first")
+        endif()
+        target_compile_definitions(halo3_recomp PRIVATE REX_PLAIN_MEMORY=1)
+    endif()
+    # Homebrew menu icon: the game's own title image as a 256x256 JPEG, made from your disc (assets/ is ignored; the
+    # program also writes it as icon.jpg at its first run, for a forwarder):
     #   rexglue init --project-name x --xex-path X --project-root <tmp> achievements X assets   (writes assets/icons/title.png)
     # then scale icons/title.png to assets/icon.jpg. Without it the NRO gets libnx's default icon.
     set(HALO3_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.jpg")
@@ -59,6 +84,7 @@ if(REXGLUE_PLATFORM_SWITCH)
     if(EXISTS "${HALO3_ICON}")
         set(HALO3_ICON_ARG ICON "${HALO3_ICON}")
     endif()
+    target_link_libraries(halo3 PRIVATE jpeg)  # icon.jpg (switch-libjpeg-turbo)
     rexglue_switch_add_nro(halo3
         NAME "Halo 3"
         AUTHOR "nx-mod"

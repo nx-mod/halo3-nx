@@ -45,7 +45,8 @@ inline constexpr size_t kPalabrasMaxExportacion = 1000;
 inline std::string Traducir(bool vertices, std::span<const uint32_t> microcodigo, std::string_view preludio,
                             uint32_t& salidas, uint32_t interpoladores = contenedor::kInterpoladores,
                             bool bucles_estructurados = true,
-                            uint32_t posicion_pixel = contenedor::kSinPosicionPixel) {
+                            uint32_t posicion_pixel = contenedor::kSinPosicionPixel,
+                            bool exportar_grande = false) {
   salidas = vertices ? 0u : uint32_t(PIXEL_SHADER_OUTPUT_COLOR0 | PIXEL_SHADER_OUTPUT_COLOR1 |
                                      PIXEL_SHADER_OUTPUT_COLOR2 | PIXEL_SHADER_OUTPUT_COLOR3 |
                                      PIXEL_SHADER_OUTPUT_DEPTH);
@@ -59,8 +60,9 @@ inline std::string Traducir(bool vertices, std::span<const uint32_t> microcodigo
     traductor.buclesConSaltosEstructurados = bucles_estructurados;
     // Memory export only up to kPalabrasMaxExportacion: Halo 3's two largest exporting shaders (2244 and 1713 words,
     // its water) with the export code took uam minutes or crashed it (nv50_ir::RegAlloc), and the one compile worker
-    // left every shader behind them undrawn. Their writes are dropped, as before export was done.
-    traductor.sinMemExport = microcodigo.size() > kPalabrasMaxExportacion;
+    // left every shader behind them undrawn. Their writes are dropped, unless the shader pack brings them compiled
+    // (`exportar_grande`).
+    traductor.sinMemExport = !exportar_grande && microcodigo.size() > kPalabrasMaxExportacion;
     traductor.recompile(c.data(), preludio);
     texto = std::move(traductor.out);
     if (vertices) break;

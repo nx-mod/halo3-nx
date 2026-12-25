@@ -16,4 +16,6 @@ MANIFEST=$(ls *_manifest.toml | head -n 1)
 cd "$RAIZ"
 echo "== direct calls"
 "$PY" tools/llamadas_directas.py --gen "$APP/generated/default"
+echo "== guest memory macros"
+"$PY" tools/guest_memory.py --gen "$APP/generated/default"
 echo "done"
