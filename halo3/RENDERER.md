@@ -10,8 +10,6 @@ ring), `src/halo3_traductor*` (shaders) and `sdk/src/x360/deko/` (the renderer).
    cache on the SD card keeps the compiled result and is stamped with the translator prelude's hash.
 3. Draws and resolves go to the SDK's renderer (`RenderDk`).
 
-Drawing needs `halo3_dibujar_geometria = true`.
-
 ## What Halo 3 needed (2026-10-27 to 10-30)
 
 | Area | What it took |
@@ -26,6 +24,10 @@ Drawing needs `halo3_dibujar_geometria = true`.
 | Shaders | Pixel position register (`param_gen`), signed vertex and texture formats, only the written outputs declared |
 - **`getGradients`** (the HUD icons, the motion tracker and the crosshair) and the **offsets of 3D fetches** (the layers
   of the lightmaps): the translator skipped both. It now prints a warning for any texture instruction it does not know.
+- **Gamma textures** use the Xenos's own curve, made of straight lines and brighter than sRGB in the dark. The texture
+  data is converted as it loads (`GammaDelXenos`, `sdk/src/x360/deko/texturas.cpp`).
+- **uam** joined the end of a loop to an early `return` in `main` and hung the GPU: the translator no longer writes one, and
+  the SDK carries uam with that and fh1-nx's fixes (`sdk/thirdparty/uam/PATCHES.md`).
 - **Video planes** are checked for changes every frame: checked at different times, the splash faded in green and blue.
 
 ## GPU costs found
@@ -44,7 +46,7 @@ Measured before the fix of each row. The rows without a number wait for a consol
 
 | Setting | Default | What it does |
 |---|---|---|
-| `halo3_dibujar_geometria` | false | Draws the game |
+| `halo3_dibujar_geometria` | true | Draws the game |
 | `deko_compilar_solo_en_fondo` | false | Skips a draw while its shader compiles in the background, instead of stalling |
 | `deko_msaa_real` | true | Real 4x images for 4x passes |
 | `deko_exportacion_memoria` | true | Memory export |

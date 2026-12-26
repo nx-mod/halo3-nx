@@ -9,14 +9,16 @@ deko3d renderer.
 
 ## Status
 
-In progress. The menu and levels are drawn; levels run slowly. Open work is in [TODO.md](TODO.md).
+In progress: not yet comfortable to play. The menu, cutscenes and levels are drawn, with sound, but levels and the main
+menu run well below the Xbox 360's 30 frames/s, and some effects are missing or wrong (bullets, muzzle flash, some water).
+Open work is in [TODO.md](TODO.md).
 
 ## Layout
 
 | Folder | Contents |
 | --- | --- |
 | `halo3/` | The game: manifest, codegen fixes, hooks, graphics glue, CMake project |
-| `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): ReXGlue + Horizon (Switch) layer + deko3d renderer |
+| `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): [ReXGlue](https://github.com/rexglue/rexglue-sdk) + Horizon (Switch) layer + deko3d renderer |
 | `shaders/` | Xenos shader translator |
 | `tools/` | Codegen and build scripts |
 | `docs/` | Documentation: start with [docs/README.md](docs/README.md) |

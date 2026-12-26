@@ -162,11 +162,12 @@ tool changed and reports every module up to date.
 
 ## 11. Fixes from upstream ReXGlue and its forks
 
-The SDK is now the [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) fork (`switch`
-branch) as a submodule at `sdk/`. It carries these fixes, plus `db16cyc` -> `simde_mm_pause`.
+The SDK is the [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) fork (`switch` branch), a submodule at
+`sdk/`. Its other branches are copies of upstream's.
 
-Our SDK is ReXGlue 0.10.0. Upstream's `development` branch and its forks (all BSD-3, the same licence) had
-already fixed translation bugs that hit Halo 3. Applied, each credited in its commit:
+This port runs on ReXGlue 0.10.0 with the fixes below. Upstream's `development` branch and its forks (all BSD-3, the same
+licence) had already fixed translation bugs that hit Halo 3. Applied, each credited in its commit, plus `db16cyc` ->
+`simde_mm_pause`:
 
 - **Memory barriers** (upstream `bd833a2a`): `sync`, `lwsync` and `eieio` were translated to nothing ("x86 has
   strong ordering"). The Switch's ARM CPU does reorder memory between cores, so threads could see each other's
@@ -278,10 +279,8 @@ critical path. Its stack samples, symbolized with the ELF of the same build (kee
 
 ## Still open
 
-- **Audio static** early in the load (not the storm, not clipping: `muestras saturadas` = 0). Sparse/incomplete feed
-  while loading; suspect per-voice resampling to 48 kHz. Needs a PCM dump to pin down.
-- **Load time**: long. Lead from the sibling ports: compile shaders / offload work off the game thread in the
-  background.
+[TODO.md](../TODO.md) has the open work. Known and left as they are:
+
 - `cache0:` / `cache1:` (the 360's cache partition) are left unmounted, as upstream does; the game reads from the
   disc instead.
 - `XeKeysConsolePrivateKeySign` returns 0 (failure, as a BOOL); Halo 3 has not been seen calling it.

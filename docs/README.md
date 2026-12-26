@@ -17,4 +17,4 @@
 
 `toolchain`, `shaders`, `platform-notes`, `measuring`, `audio-and-video` and `deko3d-devlog` were written for Need for
 Speed: Most Wanted, the game this repository started with. What they teach applies here; the `nfsmw_*` files they name
-are in the tag `multi-game-final`.
+are in the tag `multi-game-final`. `glossary` still names that game in some examples.

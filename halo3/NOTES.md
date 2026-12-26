@@ -6,7 +6,7 @@
 ## Deploy
 
 ```
-curl -T halo3/out/sw2/halo3.nro ftp://<switch-ip>:5000/halo3-nx/halo3-nx.nro
+curl -T halo3/out/sw2/halo3.nro ftp://<switch-ip>:5000/switch/halo3-nx/halo3.nro
 ```
 
 Keep the ELF of every NRO you copy: crash and profile offsets only resolve against the same build.
