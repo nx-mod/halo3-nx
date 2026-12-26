@@ -223,6 +223,7 @@ fres = "exact"
 "0x82598AA0" = { share_registers = true }   # piece
 "0x825939A0" = { share_registers = true }   # piece
 "0x8258D67C" = { share_registers = true }   # piece
+"0x8258D6A4" = { share_registers = true }   # r22 r31, a __finally block
 "0x82198454" = { share_registers = true }   # piece
 "0x82599188" = { share_registers = true }   # piece
 "0x82599190" = { share_registers = true }   # piece
