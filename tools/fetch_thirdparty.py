@@ -4,13 +4,13 @@ sdk/thirdparty only carries the files this port changed (see THIRD_PARTY_NOTICES
 ReXGlue SDK release this port is based on and its submodules. This script clones that release with its submodules
 into a temporary folder and copies every file that sdk/thirdparty does not have yet; files already there are kept.
 
-The deko3d renderer needs two more, fetched the same way at fixed commits:
-  - SPIRV-Cross, which turns the deko3d shader library's SPIR-V into GLSL (sdk/thirdparty/SPIRV-Cross);
-  - uam, devkitPro's GLSL to DKSH compiler, as SwitchWakerHD vendors it: built with CMake as a library, with the
-    seven patches of its PATCHES.md (sdk/thirdparty/uam).
+The deko3d renderer needs two more:
+  - SPIRV-Cross, which turns the deko3d shader library's SPIR-V into GLSL, fetched the same way at a fixed commit;
+  - uam, devkitPro's GLSL to DKSH compiler: the SDK carries it whole, with this port's patches (its PATCHES.md), so
+    nothing is fetched for it.
 
 Usage: python tools/fetch_thirdparty.py [--deko3d]
-  --deko3d   only the two deko3d sources, not the SDK's
+  --deko3d   only SPIRV-Cross, not the SDK's sources
 Needs git.
 """
 import os
@@ -27,8 +27,6 @@ COMMIT = 'c94f5ebdcb3c9d1a460ca48e04f9758448f8d518'  # v0.10.0
 DEKO3D = [
     ('https://github.com/KhronosGroup/SPIRV-Cross.git', 'f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7',  # vulkan-sdk-1.4.363.0
      '', 'SPIRV-Cross'),
-    ('https://github.com/centollOS/SwitchWakerHD.git', '2d147aaaa27b1ad0f9b390eff515609af9fe24a3',  # uam 1.1.0 + 7 patches
-     'runtime/third_party/uam', 'uam'),
 ]
 
 

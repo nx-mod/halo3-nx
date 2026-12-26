@@ -22,7 +22,7 @@ Drawing needs `halo3_dibujar_geometria = true`.
 | HDR | 7e3 targets, exponent bias, and byte-exact aliasing between 8_8_8_8 and 7e3 at one EDRAM base |
 | Exposure | 1x1 resolves keep their exact width and are read back to guest memory for the game's CPU |
 | 4x MSAA | Large passes draw into real 4x images, synced lazily |
-| Memory export | Particles, light tests and water write to guest memory; dropped in shaders over 1,000 words |
+| Memory export | Particles and water detail write to guest memory. Those shaders run on the CPU (`sdk/src/x360/deko/export_cpu.cpp`), so later draws in the frame read the results; what it refuses runs on the GPU and arrives frames late |
 | Shaders | Pixel position register (`param_gen`), signed vertex and texture formats, only the written outputs declared |
 - **`getGradients`** (the HUD icons, the motion tracker and the crosshair) and the **offsets of 3D fetches** (the layers
   of the lightmaps): the translator skipped both. It now prints a warning for any texture instruction it does not know.
@@ -30,7 +30,7 @@ Drawing needs `halo3_dibujar_geometria = true`.
 
 ## GPU costs found
 
-Measured before the fix of each row. Nothing has been measured since the last of these changes (2026-10-30).
+Measured before the fix of each row. The rows without a number wait for a console run.
 
 | Cost | Per frame | Fix |
 |---|---|---|
@@ -38,6 +38,7 @@ Measured before the fix of each row. Nothing has been measured since the last of
 | Atomics in uncached memory (particles) | 20 ms | GPU-cached export records |
 | Stencil restore in nine passes | 89 ms in the menu | One pass with an exported stencil reference |
 | 4x companion unpacked, then packed again | 8 ms in the menu | Resolves and clears done on the companion |
+| Leaves and decals shaded where they are hidden | not measured | Depth tested before the shader when the draw writes neither depth nor stencil. The log counts the draws, and those that cannot because they write stencil |
 
 ## Settings
 
@@ -47,6 +48,7 @@ Measured before the fix of each row. Nothing has been measured since the last of
 | `deko_compilar_solo_en_fondo` | false | Skips a draw while its shader compiles in the background, instead of stalling |
 | `deko_msaa_real` | true | Real 4x images for 4x passes |
 | `deko_exportacion_memoria` | true | Memory export |
+| `deko_export_cpu` | true | Run the exporting shaders on the CPU |
 | `deko_fotogramas_en_vuelo` | 1 | Frames recorded ahead of the GPU |
 | `deko_destinos_flotantes` | false | Float render targets for the HDR chain (testing) |
 | `halo3_bucles_estructurados_etapas` | 2 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |

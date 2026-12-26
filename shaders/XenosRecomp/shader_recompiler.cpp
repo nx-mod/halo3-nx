@@ -889,6 +889,7 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
                 if (instr.vectorDest >= 32 && instr.vectorDest <= 37 && sinMemExport)
                 {
                     exportRegister = "oDescartado";
+                    exportaMemoria = true;
                     break;
                 }
                 if (instr.vectorDest >= 32 && instr.vectorDest <= 37)
@@ -896,6 +897,7 @@ void ShaderRecompiler::recompile(const AluInstruction& instr)
                     static constexpr const char* kExportacion[6] = {"xeA", "xeM0", "xeM1", "xeM2", "xeM3", "xeM4"};
                     exportRegister = kExportacion[instr.vectorDest - 32];
                     usaMemExport = true;
+                    exportaMemoria = true;
                     break;
                 }
 #endif
@@ -2526,7 +2528,8 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
                 if (!isPixelShader && cfInstr.alloc.allocType == 3)
                 {
                     indent();
-                    out += "xeno_memexport(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n";
+                    out += exportaCruda ? "xeno_memexport_crudo(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n"
+                                        : "xeno_memexport(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n";
                     indent();
                     out += "xeEscritos = 0u;\n";
                 }
@@ -2843,7 +2846,8 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
                 {
                     // What the last alloc left to memory export (a no-op when nothing was written).
                     indent();
-                    out += "xeno_memexport(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n";
+                    out += exportaCruda ? "xeno_memexport_crudo(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n"
+                                        : "xeno_memexport(xeA, xeM0, xeM1, xeM2, xeM3, xeM4, xeEscritos);\n";
                 }
 #endif
                 if (isPixelShader)
@@ -2919,6 +2923,12 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
                         out += "\toPos.z = lerp(oPos.z, (oPos.z + oPos.w) * 0.5, NFSMW_COMPARTIDA_FLOAT(492));\n";
                     #endif
                         out += "\toPos.xy += g_HalfPixelOffset * oPos.w;\n";
+                    #ifdef XENOS_GLSL
+                        // Halo 3's particle updates write only to memory and leave the position all zeros. The Xbox
+                        // drops a point with w = 0; Maxwell drew it, one light blue pixel at the center of the screen.
+                        if (exportaMemoria)
+                            out += "\tif (oPos.w == 0.0) oPos = float4(2.0, 2.0, 2.0, 1.0);\n";
+                    #endif
                     }
                 }
 
@@ -3028,6 +3038,31 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
         }
         out.insert(marcaBuffersVf, declaraciones + "\n");
     }
+#ifdef XENOS_GLSL
+    // Memory export of a large shader: each element goes as it is, the stream constant (with the element's index) and its
+    // four values, 8 dwords counted as 4 records; the renderer packs it (RenderDk::AplicarExportaciones). The packing for
+    // every format, inlined at each of Halo 3's particle update's 14 allocs, made 142 KB of code: 140 us a draw of 15 points.
+    if (exportaCruda && !isPixelShader)
+    {
+        out.insert(marcaBuffersVf,
+            "void xeno_memexport_crudo(vec4 eA, vec4 m0, vec4 m1, vec4 m2, vec4 m3, vec4 m4, uint escritos) {\n"
+            "  if (escritos == 0u || XENO_EXPORT_CAPACIDAD == 0u) return;\n"
+            "  uint r = atomicAdd(g_exportacion.d[XENO_EXPORT_BASE], uint(bitCount(escritos)) * 4u);\n"
+            "  uvec4 a = floatBitsToUint(eA);\n"
+            "  for (uint i = 0u; i < 5u; ++i) {\n"
+            "    if ((escritos & (1u << i)) == 0u) continue;\n"
+            "    if (r + 4u > XENO_EXPORT_CAPACIDAD) return;\n"
+            "    uvec4 v = floatBitsToUint(i == 0u ? m0 : i == 1u ? m1 : i == 2u ? m2 : i == 3u ? m3 : m4);\n"
+            "    uint at = XENO_EXPORT_BASE + 2u + r * 2u;\n"
+            "    g_exportacion.d[at] = a.x; g_exportacion.d[at + 1u] = a.y + i;\n"
+            "    g_exportacion.d[at + 2u] = a.z; g_exportacion.d[at + 3u] = a.w;\n"
+            "    g_exportacion.d[at + 4u] = v.x; g_exportacion.d[at + 5u] = v.y;\n"
+            "    g_exportacion.d[at + 6u] = v.z; g_exportacion.d[at + 7u] = v.w;\n"
+            "    r += 4u;\n"
+            "  }\n"
+            "}\n");
+    }
+#endif
     // The samplers its texture fetches use: texture and sampler at binding = slot (0-31, no NFS shadow pair).
     // 1/size is in the shared constants for slots 0-15 only (360 + slot * 8); the rest get 0 (offsets ignored).
     if (!samplersHalo.empty())

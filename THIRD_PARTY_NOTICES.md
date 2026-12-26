@@ -39,12 +39,12 @@ Libraries used by the SDK, the NRO and the code generator, fetched from the subm
 | AES-128 by LuoPeng (`thirdparty/aes_128`) | MIT |
 | [libnx](https://github.com/switchbrew/libnx) and the devkitA64 runtime (newlib, libstdc++) | ISC; newlib and GCC runtime licenses |
 
-The deko3d renderer's libraries, fetched with `tools/fetch_thirdparty.py --deko3d`:
+The deko3d renderer's libraries (SPIRV-Cross is fetched with `tools/fetch_thirdparty.py --deko3d`):
 
 | Library | License |
 |---|---|
 | [deko3d](https://github.com/devkitPro/deko3d) (devkitPro's package) | zlib |
-| [uam](https://github.com/devkitPro/uam), as vendored by [SwitchWakerHD](https://github.com/centollOS/SwitchWakerHD) (`runtime/third_party/uam`, with the patches its `PATCHES.md` lists) | zlib for uam's own files, MIT for the Mesa parts |
+| [uam](https://github.com/devkitPro/uam), in `sdk/thirdparty/uam`: as vendored by [SwitchWakerHD](https://github.com/centollOS/SwitchWakerHD), with fh1-nx's patches 8 to 26 and this port's 27 (its `PATCHES.md`) | zlib for uam's own files, MIT for the Mesa parts, GPL-3.0 for patches 8 to 26 |
 | [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Apache-2.0 |
 
 ### FFmpeg and libmspack (LGPL)

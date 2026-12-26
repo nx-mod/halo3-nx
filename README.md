@@ -28,8 +28,8 @@ This repository used to hold Need for Speed: Most Wanted as well. That code is i
 
 ## Credits
 
-- **[StevensND](https://github.com/StevensND/nfsmw-nx)**: nfsmw-nx, the Switch port this repository is forked from:
-  its Switch layer, renderer and documentation.
+- **[StevensND](https://github.com/StevensND/nfsmw-nx)**: nfsmw-nx, where this project began (as xbox360-nx): its
+  Switch layer, renderer and documentation. The two have since gone separate ways.
 - **[madelrandel-blip](https://github.com/madelrandel-blip/NFSMW-Recompiled)**: NFSMW Recompiled, which nfsmw-nx
   started from.
 - **[Tom Clay](https://github.com/rexglue/rexglue-sdk)**: the ReXGlue SDK, built on the work of the
@@ -46,7 +46,7 @@ This repository used to hold Need for Speed: Most Wanted as well. That code is i
   of a Ninja, an XDK of Halo 3's era) and **[Thorhax](https://github.com/Thorhax/Thorhax-deko3d-reference)** (the
   deko3d case study). Used as references; none of their code is copied.
 - **[hedge-dev](https://github.com/hedge-dev/XenosRecomp)**: XenosRecomp.
-- **[centollOS](https://github.com/centollOS/SwitchWakerHD)**: the uam shader compiler patches.
+- **[centollOS](https://github.com/centollOS/SwitchWakerHD)** and fh1-nx: the uam shader compiler patches.
 - **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
 - The other libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

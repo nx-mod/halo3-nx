@@ -63,6 +63,7 @@ inline std::string Traducir(bool vertices, std::span<const uint32_t> microcodigo
     // left every shader behind them undrawn. Their writes are dropped, unless the shader pack brings them compiled
     // (`exportar_grande`).
     traductor.sinMemExport = !exportar_grande && microcodigo.size() > kPalabrasMaxExportacion;
+    traductor.exportaCruda = microcodigo.size() > kPalabrasMaxExportacion;
     traductor.recompile(c.data(), preludio);
     texto = std::move(traductor.out);
     if (vertices) break;

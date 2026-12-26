@@ -103,10 +103,13 @@ bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, u
   try {
     static const bool todos = REXCVAR_GET(halo3_bucles_estructurados);
     static const int32_t etapas = REXCVAR_GET(halo3_bucles_estructurados_etapas);
-    const bool bucles = todos || etapas == 1 || (etapas == 2 && !vertices) || (etapas == 3 && vertices);
-    texto = nucleo::Traducir(vertices, microcodigo, kPreludioGlsl, salidas, interpoladores, bucles, posicion_pixel,
-                             vertices && microcodigo.size() > nucleo::kPalabrasMaxExportacion &&
-                                 EnPaqueteGrandes(XXH3_64bits(microcodigo.data(), microcodigo.size_bytes())));
+    // One from the pack: always the text the PC compiled (structured loops, every interpolator), whatever the settings.
+    const bool del_paquete = vertices && microcodigo.size() > nucleo::kPalabrasMaxExportacion &&
+                             EnPaqueteGrandes(XXH3_64bits(microcodigo.data(), microcodigo.size_bytes()));
+    const bool bucles = del_paquete || todos || etapas == 1 || (etapas == 2 && !vertices) || (etapas == 3 && vertices);
+    if (del_paquete) interpoladores = contenedor::kInterpoladores;
+    texto = nucleo::Traducir(vertices, microcodigo, kPreludioGlsl, salidas, interpoladores, bucles,
+                             del_paquete ? contenedor::kSinPosicionPixel : posicion_pixel, del_paquete);
   } catch (const std::exception& excepcion) {
     error = excepcion.what();
     return false;

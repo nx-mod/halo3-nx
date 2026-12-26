@@ -58,6 +58,7 @@
 #include <rex/cvar.h>
 #include <rex/filesystem.h>
 #if HALO3_DEKO3D
+#include "halo3_tiras.h"
 #include "halo3_captura.h"  // PNG captures (nfsmw_captura_cada_s)
 #include <rex/ui/deko3d/presentador.h>
 #include <rex/x360/deko/destinos.h>
@@ -160,6 +161,8 @@ REXCVAR_DEFINE_DOUBLE(halo3_brightness, 1.0, "Halo3", "Picture brightness: 1.0 n
 REXCVAR_DEFINE_BOOL(halo3_motion_blur, true, "Halo3",
                     "The game's motion blur, as on the Xbox 360. false = off, about 5 ms of GPU time less a frame at "
                     "307 MHz");
+REXCVAR_DEFINE_BOOL(halo3_tiras_de_una, false, "Halo3",
+                    "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
 REXCVAR_DEFINE_BOOL(halo3_game_ramp, false, "Halo3", "Use the gamma ramp the game loads as it is (dark; testing)");
 
 // The ring thread's Horizon priority. The SDK starts it at 0x2C, the same as the vblank thread and the presenter, and
@@ -762,6 +765,73 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     return true;
   }
 
+  using Tiras = halo3::Tiras;
+
+  bool EnTira() const {
+    return (registers_[rex::graphics::XE_GPU_REG_RB_SURFACE_INFO] & 0x3FFF) == tiras_pitch_ && AltoTijera() == tiras_.alto();
+  }
+  uint32_t AltoTijera() const { return (registers_[rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_BR] >> 16) & 0x3FFF; }
+
+  Tiras::Accion PasoTiras(uint32_t initiator, bool es_copia) {
+    static const bool de_una = REXCVAR_GET(halo3_tiras_de_una);
+    if (!de_una) return Tiras::Accion::kNormal;
+    const auto mezclar = [](uint64_t h, uint32_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull + (h >> 29); };
+    uint64_t firma = mezclar(es_copia ? 1 : 2, initiator);
+    firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_MODECONTROL));
+    firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO));
+    if (es_copia) {
+      firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_COPY_CONTROL));
+    } else {
+      firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_DEPTHCONTROL));
+      if (((initiator >> 6) & 0x3) == uint32_t(xenos::SourceSelect::kDMA)) {
+        firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_VGT_DMA_BASE));
+        firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_VGT_DMA_SIZE));
+      }
+    }
+    const uint32_t ventana = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_OFFSET);
+    const int32_t offset_y = int32_t(((ventana >> 16) & 0x7FFF) << 17) >> 17;
+    const uint32_t pitch = Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO) & 0x3FFF;
+    if (offset_y < 0 && !tiras_.activo()) tiras_vistas_ = true;
+    AnotarTira(initiator, es_copia, offset_y, pitch);
+    const Tiras::Accion accion = tiras_.Paso(firma, offset_y, AltoTijera(), pitch);
+    if (accion == Tiras::Accion::kAmpliar && !tiras_pitch_) tiras_pitch_ = pitch;
+    return accion;
+  }
+
+  // The first frame with strips, in the log: each change of framing and every order without the window offset.
+  void AnotarTira(uint32_t initiator, bool es_copia, int32_t offset_y, uint32_t pitch) {
+    if (tiras_anotadas_) return;
+    const uint32_t br = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_BR);
+    const uint32_t tl = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_TL);
+    const bool con_ventana = (Register(rex::graphics::XE_GPU_REG_PA_SU_SC_MODE_CNTL) >> 16) & 0x1;
+    const uint32_t info = Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO);
+    std::string l = fmt::format("{} prim {} ventana {} offset {} tijera {:08X}-{:08X} superficie {:08X}",
+                                es_copia ? "copia" : "dibujo", initiator & 0x3F, con_ventana, offset_y, tl, br, info);
+    if (!tiras_lineas_.empty() && tiras_lineas_.back().first == l) {
+      ++tiras_lineas_.back().second;
+    } else if (tiras_lineas_.size() < 600) {
+      tiras_lineas_.push_back({std::move(l), 1});
+    }
+    (void)pitch;
+  }
+
+  void FinTiras() {
+    if (!tiras_anotadas_ && tiras_vistas_) {
+      tiras_anotadas_ = true;
+      for (const auto& [l, n] : tiras_lineas_) REXLOG_INFO("[tiras] x{} {}", n, l);
+    }
+    tiras_lineas_.clear();
+    const bool antes = tiras_.activo();
+    tiras_.FinFotograma();
+    tiras_pitch_ = 0;
+    if (tiras_.activo() != antes && tiras_avisos_ < 40) {
+      ++tiras_avisos_;
+      REXLOG_INFO("[tiras] {}: {} tiras de {} filas, {} ordenes previas; {} saltadas y {} fallos en total",
+                  tiras_.activo() ? "de una vez" : "como las manda el juego", tiras_.tiras(), tiras_.alto(),
+                  tiras_.previos(), tiras_.saltados(), tiras_.fallos());
+    }
+  }
+
   void PacketType3(Reader& data, uint32_t packet, uint32_t count, int depth) {
     const uint32_t opcode = (packet >> 8) & 0x7F;
     if ((packet & 0x1) && (!(bin_select_ & bin_mask_) || opcode == xenos::PM4_XE_SWAP)) {
@@ -782,6 +852,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         // VdSwap writes the frontbuffer descriptor into fetch constant 0 just before this packet;
         // rex::x360::LeerTexturaSwap reads it from the register mirror so the renderer finds the resolved
         // frontbuffer (an empty swap left base=0 and the screen stayed black). Universal — in the SDK.
+        FinTiras();
         ++swaps_;
         counter_.fetch_add(1, std::memory_order_relaxed);
         g_swaps.fetch_add(1, std::memory_order_relaxed);
@@ -1014,10 +1085,19 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           WriteRegister(rex::graphics::XE_GPU_REG_VGT_DMA_SIZE, data.Read());
         }
         if (!EnsureRenderer()) break;
-        if (rex::x360::EsCopia(registers_.data())) {
+        const bool es_copia = rex::x360::EsCopia(registers_.data());
+        const Tiras::Accion tira = PasoTiras(initiator, es_copia);
+        if (tira == Tiras::Accion::kSaltar) break;  // a later strip of a frame drawn at full height
+        const bool ampliar = tira == Tiras::Accion::kAmpliar;
+        if (es_copia) {
           // A copy-mode draw is a resolve and/or a clear.
           ++copias_;
-          destinos_->Copiar(rex::x360::LeerRegistrosCopia(registers_.data()));
+          rex::x360::RegistrosCopia copia = rex::x360::LeerRegistrosCopia(registers_.data());
+          if (ampliar) {
+            copia.franja = tiras_.alto();
+            copia.franja_total = tiras_.alto() * tiras_.tiras();
+          }
+          destinos_->Copiar(copia);
           break;
         }
         static const bool dibujar = REXCVAR_GET(halo3_dibujar_geometria);
@@ -1068,6 +1148,26 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           constexpr uint64_t kDesenfoqueMovimiento = 0x4003ED81D05F7A79ull;
           if (peticion.ps && peticion.ps->huella == kDesenfoqueMovimiento && !REXCVAR_GET(halo3_motion_blur)) {
             break;
+          }
+          peticion.franja_pase =
+              ampliar && (Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO) & 0x3FFF) == tiras_pitch_;
+          // Only what is drawn on the strips' own surface and scissor (shadow maps in between keep theirs).
+          if (ampliar && EnTira()) {
+            const bool con_ventana = (Register(rex::graphics::XE_GPU_REG_PA_SU_SC_MODE_CNTL) >> 16) & 0x1;
+            if (con_ventana) {
+              peticion.franja = tiras_.alto();
+              peticion.franja_total = tiras_.alto() * tiras_.tiras();
+            } else {
+              // In the strip's own rows (the clears): once in each strip's place.
+              for (uint32_t t = 1; t < tiras_.tiras(); ++t) {
+                peticion.franja_y = t * tiras_.alto();
+                peticion.generacion_encuadre = ++generacion_encuadre_;
+                destinos_->Dibujar(peticion);
+              }
+              peticion.franja_y = 0;
+            }
+            peticion.generacion_encuadre = ++generacion_encuadre_;
+            ++generacion_encuadre_;  // the next draw's framing is not this one's
           }
           if (destinos_->Dibujar(peticion)) {
             ++dibujados_;
@@ -1194,6 +1294,10 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   rex::system::object_ref<rex::system::XHostThread> vblank_thread_;
 
   // Only the ring thread touches these.
+  Tiras tiras_;
+  uint32_t tiras_pitch_ = 0, tiras_avisos_ = 0;
+  bool tiras_vistas_ = false, tiras_anotadas_ = false;
+  std::vector<std::pair<std::string, uint32_t>> tiras_lineas_;
   uint64_t swaps_ = 0, draws_ = 0, packets_ = 0, waits_cut_short_ = 0, copias_ = 0;
   // The gamma ramps (AnotarRampa, AplicarRampa).
   std::array<std::array<uint16_t, 3>, 256> rampa_256_{};
