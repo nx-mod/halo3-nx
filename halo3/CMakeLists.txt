@@ -1,6 +1,6 @@
 # halo3 - ReXGlue Recompiled Project
 #
-# SDK boilerplate lives in generated/rexglue.cmake.
+# REXSDK_DIR is the SDK's folder: sdk/ in this repository.
 
 cmake_minimum_required(VERSION 3.25)
 project(halo3 LANGUAGES CXX)
@@ -8,11 +8,14 @@ project(halo3 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-include(generated/rexglue.cmake)
+set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "ReXGlue SDK")
+add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
+rexglue_project(halo3 OUTPUT_DIR generated/default)
 
 # Sources
 set(HALO3_SOURCES
     src/main.cpp
+    src/halo3_settings.cpp
     src/halo3_gpu.cpp
     src/halo3_shaders.cpp
     src/halo3_traductor.cpp  # XenosRecomp's GLSL mode, built in (one file: its defines shape its classes)
@@ -41,24 +44,19 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generado/halo3_preludio_glsl.
      @ONLY)
 target_include_directories(halo3 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generado")
 
-# deko3d (the Switch build): the SDK's shared presentation layer (sdk/src/ui/deko3d: device, swapchain, presenter,
-# ImGui overlay, the uam compile worker). The game's frames come with the renderer.
-if(REXGLUE_SWITCH_DEKO3D)
-    rexglue_switch_add_deko3d(halo3)
-    target_compile_definitions(halo3 PRIVATE HALO3_DEKO3D=1)
-endif()
+# The driver derives from the SDK's Xenos driver base, and the icon uses its PNG decoder: headers in sdk/src.
+target_include_directories(halo3 PRIVATE "${REXSDK_DIR}/src")
 
 # Nintendo Switch: halo3.nro next to the ELF. On the SD card it goes in sdmc:/halo3-nx/ as halo3-nx.nro, beside
 # the extracted disc (default.xex and its folders); src/halo3_app.h finds the game there.
-# Built with -DREXGLUE_SWITCH_DEKO3D=ON: no Xenos emulation plugin. src/halo3_gpu.cpp stands in for the GPU;
-# until the deko3d renderer is in, nothing is drawn and the game's progress is in the log.
+# src/halo3_gpu.cpp stands in for the GPU and draws with the SDK's deko3d renderer.
 if(REXGLUE_PLATFORM_SWITCH)
     # Link-time optimization of the recompiled game and this port (not the SDK libraries): with the direct calls of
     # tools/llamadas_directas.py the compiler can inline game functions across files. -flto=2: more jobs need more
     # memory than a phone or a small PC has.
     option(HALO3_LTO "Link-time optimization of the game's code" OFF)
     if(HALO3_LTO)
-        foreach(_target halo3_recomp halo3)
+        foreach(_target halo3_recompiled halo3)
             if(TARGET ${_target})
                 target_compile_options(${_target} PRIVATE -flto -fno-fat-lto-objects)
             endif()
@@ -73,7 +71,7 @@ if(REXGLUE_PLATFORM_SWITCH)
         if(NOT _plain)
             message(FATAL_ERROR "HALO3_PLAIN_MEMORY: run tools/guest_memory.py --gen halo3/generated/default first")
         endif()
-        target_compile_definitions(halo3_recomp PRIVATE REX_PLAIN_MEMORY=1)
+        target_compile_definitions(halo3_recompiled PRIVATE REX_PLAIN_MEMORY=1)
     endif()
     # Homebrew menu icon: the game's own title image as a 256x256 JPEG, made from your disc (assets/ is ignored; the
     # program also writes it as icon.jpg at its first run, for a forwarder):

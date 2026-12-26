@@ -1,6 +1,7 @@
 #pragma once
 
 #ifdef _WIN32
+#include <cstring>
 #include <Windows.h>
 #endif
 
@@ -9,11 +10,22 @@
 #include <bit>
 #include <cassert>
 #include <cstdint>
+#include <cstring>
 #include <execution>
 #include <filesystem>
 #include <map>
 
+#if __has_include(<fmt/core.h>)
 #include <fmt/core.h>
+#else  // SDK 0.16 has no fmt
+#include <format>
+namespace fmt {
+using std::format;
+using std::format_string;
+using std::make_format_args;
+using std::vformat_to;
+}
+#endif
 #include <string>
 #include <unordered_map>
 #include <xxhash.h>

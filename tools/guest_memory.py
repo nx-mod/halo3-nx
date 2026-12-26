@@ -3,7 +3,7 @@
 # The codegen reads and writes guest memory through volatile pointers, so the compiler can neither reuse a value
 # it has just loaded nor drop or combine accesses. This step makes two edits to the generated code:
 #
-#   *_pch.h        REX_LOAD_* / REX_STORE_* use REX_GUEST_VOLATILE instead of `volatile`. The REX_MM_* macros
+#   *_pch.h        REX_LOAD_* / REX_STORE_* and the REX_STACK_ ones use REX_GUEST_VOLATILE instead of `volatile`. The REX_MM_* macros
 #                  (GPU and audio registers) stay volatile.
 #   *_recomp.N.cpp every loop header (a label that a later goto jumps back to) gets REX_LOOP_BARRIER().
 #
@@ -36,14 +36,17 @@ GOTO = re.compile(r'\bgoto (loc_[0-9A-F]+);')
 def edit_pch(text):
     if 'REX_GUEST_VOLATILE' in text:
         return text, 0
-    out, n = [], 0
+    out, n, dentro = [], 0, False
     for line in text.split('\n'):
-        if re.match(r'#define REX_(LOAD|STORE)_U(8|16|32|64)\(', line):
-            line, k = re.subn(r'\(volatile (u\d+)\*\)', r'(REX_GUEST_VOLATILE \1*)', line)
+        # A macro may continue on the next line.
+        dentro = dentro or bool(re.match(r'#define REX_(STACK_)?(LOAD|STORE)_U(8|16|32|64)\(', line))
+        if dentro:
+            line, k = re.subn(r'<volatile (u\d+)\*>', r'<REX_GUEST_VOLATILE \1*>', line)
             n += k
+        dentro = dentro and line.endswith('\\')
         out.append(line)
-    if n != 8:
-        sys.exit('guest_memory: expected 8 access macros in the pch, found %d: the template changed' % n)
+    if n != 16:
+        sys.exit('guest_memory: expected 16 access macros in the pch, found %d: the template changed' % n)
     text = '\n'.join(out)
     first = text.index('#define REX_LOAD_U8(')
     return text[:first] + MACROS + text[first:], n

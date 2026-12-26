@@ -5,7 +5,7 @@
 
 #include "generated/default/halo3_pch.h"  // REX_RAW_ADDR
 
-#include <rex/hook.h>
+#include <rex/ppc/hook.h>
 
 #if defined(__aarch64__)
 #include <arm_neon.h>
@@ -17,7 +17,7 @@ REX_HOOK_RAW(sub_826C5010) {
   if (!vectores) {
     return;
   }
-  ctx.fpscr.enableFlushMode();
+  ctx.fpscr.EnableFlushMode();
   const auto leer = [base](uint32_t d) {
     return vreinterpretq_f32_u8(vrev32q_u8(vld1q_u8(REX_RAW_ADDR(d & ~0xFu))));
   };

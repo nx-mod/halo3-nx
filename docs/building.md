@@ -30,11 +30,15 @@ PYTHON=python3 REXGLUE=$PWD/sdk/out/linux-arm64/rexglue tools/codegen.sh halo3
 ## 4. Build the NRO
 
 ```sh
-cmake -S halo3 -B halo3/out/sw2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S halo3 -B halo3/out/lto -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=$PWD/tools/switch/cmake/switch-devkitA64.cmake \
-  -DREXSDK_DIR=$PWD/sdk -DREXGLUE_PLATFORM_SWITCH=ON -DREXGLUE_SWITCH_DEKO3D=ON
-cmake --build halo3/out/sw2 -j2
+  -DREXSDK_DIR=$PWD/sdk -DREXGLUE_PLATFORM_SWITCH=ON -DREXGLUE_SWITCH_DEKO3D=ON \
+  -DHALO3_LTO=ON -DHALO3_PLAIN_MEMORY=ON
+cmake --build halo3/out/lto -j2
 ```
+
+`HALO3_LTO` (link-time optimization) and `HALO3_PLAIN_MEMORY` (guest memory without `volatile`) make the game faster and
+the build slower; both are off by default.
 
 A build folder only works at the path it was made in: after moving the repository, make a new one.
 
@@ -42,7 +46,7 @@ A build folder only works at the path it was made in: after moving the repositor
 
 ```
 sdmc:/halo3-nx/
-    halo3-nx.nro        halo3/out/sw2/halo3.nro
+    halo3-nx.nro        halo3/out/lto/halo3.nro
     game/               the files of the disc
 ```
 

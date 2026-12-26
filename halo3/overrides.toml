@@ -13,20 +13,29 @@
 # Registers as C++ locals (docs/toolchain.md): the compiler keeps cr, xer, ctr and r14-r31 in the Switch's own
 # registers, and the calls to __savegprlr_N/__restgprlr_N (in every prologue and epilogue) are dropped. The pieces
 # that read registers their owner set up are marked share_registers in [functions] below.
-# setjmp (sub_826F3AF0, six callers in the XDK's libraries) then saves zeros; its longjmp returns to its caller
-# instead of to the setjmp in recompiled code anyway.
 cr_as_local = true
 non_volatile_as_local = true
 xer_as_local = true
 ctr_as_local = true
+
+# The XDK's setjmp and longjmp, called by its libraries: the host's are used instead.
+setjmp_address = 0x826F3AF0
+longjmp_address = 0x826F36B0
+
+# Exact where the game's results depend on it: the dot products and reciprocal estimates differ from the console in
+# the last bit otherwise.
+[vector_math]
+vmsum3fp128 = "exact"
+vmsum4fp128 = "exact"
+fres = "exact"
 
 [functions]
 # Reached only by a tail call (a plain `b`), which the analysis does not follow into a new function.
 # Both are function starts in XenonAnalyse's map of the same default.xex (0x826CC8A0: 8 bytes, 0x826C5118: 40).
 "0x826CC8A0" = {}   # from b at 0x826CEF7C
 "0x826C5118" = {}   # from b at 0x826C49F4
-"0x8258BDA0" = {}   # from b at 0x8258C094 (8 bytes into 0x8258BD98)
-"0x825A2180" = {}   # from b at 0x8259FE40 (16 bytes into 0x825A2170): SwitchToFiber's body, unused once hooked ([rexcrt])
+"0x8258BDA0" = { share_registers = true }   # piece
+"0x825A2180" = {}   # from b at 0x8259FE40 (16 bytes into 0x825A2170): SwitchToFiber's body, unused once hooked ([shim])
 
 
 # Pieces that read registers (r14-r31, f14-f31, cr, ctr, xer) before writing them: with those registers as
@@ -79,7 +88,7 @@ ctr_as_local = true
 "0x826F7460" = { share_registers = true }   # r31
 # Reached only through a pointer, a jump table or exception dispatch: an indirect call copies nothing back, so
 # keeping their registers in ctx is safe. Many start with words that are data; C++/SEH funclets read their
-# owner's frame. sub_82585098 (a loop) and setjmp are false alarms and stay unmarked.
+# owner's frame. sub_82585098 (a loop) is a false alarm and stays unmarked.
 "0xvefpr_14" = { share_registers = true }   # f14 f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 
 "0xvefpr_15" = { share_registers = true }   # f15 f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 
 "0xvefpr_16" = { share_registers = true }   # f16 f17 f18 f19 f20 f21 f22 f23 f24 f25 f26 f27 f28 f29 f30 
@@ -102,7 +111,6 @@ ctr_as_local = true
 "0x821AC2A8" = { share_registers = true }   # r26
 "0x821B5FE0" = { share_registers = true }   # r16
 "0x82580C90" = { share_registers = true }   # r16
-"0x82582A90" = { share_registers = true }   # r16
 "0x82584840" = { share_registers = true }   # r31
 "0x8258A468" = { share_registers = true }   # r16
 "0x8258BCE0" = { share_registers = true }   # r16
@@ -209,8 +217,55 @@ ctr_as_local = true
 "0x826FE378" = { share_registers = true }   # r25
 "0x826FF248" = { share_registers = true }   # r25
 "0x826FF2C0" = { share_registers = true }   # r25
+# Pieces that read registers their owner set (r31 is the frame), and the functions that branch to them.
+"0x825985EC" = { share_registers = true }   # piece
+"0x82598960" = { share_registers = true }   # piece
+"0x82598AA0" = { share_registers = true }   # piece
+"0x825939A0" = { share_registers = true }   # piece
+"0x8258D67C" = { share_registers = true }   # piece
+"0x82198454" = { share_registers = true }   # piece
+"0x82599188" = { share_registers = true }   # piece
+"0x82599190" = { share_registers = true }   # piece
+"0x82598488" = { share_registers = true }   # piece
+"0x8258BD98" = { share_registers = true }   # piece
+"0x8258BDAC" = { share_registers = true }   # piece
+"0x8258D66C" = { share_registers = true }   # piece
+"0x8258D650" = { share_registers = true }   # piece
+"0x826F6284" = { share_registers = true }   # piece
+"0x826F6288" = { share_registers = true }   # piece
+"0x826F661C" = { share_registers = true }   # piece
+"0x826F6620" = { share_registers = true }   # piece
+"0x826F6EF8" = { share_registers = true }   # piece
+"0x826F6EFC" = { share_registers = true }   # piece
+"0x826F7030" = { share_registers = true }   # piece
+"0x826F7468" = { share_registers = true }   # piece
+"0x826F746C" = { share_registers = true }   # piece
+"0x82198338" = { share_registers = true }   # branches to its piece 82198454
+"0x82198448" = { share_registers = true }   # branches to its piece 82198454
+"0x8258BCE8" = { share_registers = true }   # branches to its piece 8258BDAC
+"0x8258BD80" = { share_registers = true }   # branches to its piece 8258BD98
+"0x8258CE68" = { share_registers = true }   # branches to its piece 8258D67C
+"0x8258D660" = { share_registers = true }   # branches to its piece 8258D66C
+"0x82593928" = { share_registers = true }   # branches to its piece 825939A0
+"0x82593980" = { share_registers = true }   # branches to its piece 825939A0
+"0x82598474" = { share_registers = true }   # branches to its piece 82598488
+"0x82598578" = { share_registers = true }   # branches to its piece 825985EC
+"0x825986F8" = { share_registers = true }   # branches to its piece 82598960
+"0x82598988" = { share_registers = true }   # branches to its piece 82598AA0
+"0x82599030" = { share_registers = true }   # branches to its piece 82599190
+"0x8259917C" = { share_registers = true }   # branches to its piece 82599188
+"0x826F6FB0" = { share_registers = true }   # branches to its piece 826F7030
+"0x8258D4E8" = { share_registers = true }   # piece
+# v92 is an argument here: the first three set it, sub_8266E040 passes it on and the last three read it.
+"0x8266E730" = { share_registers = true }   # v92
+"0x82670858" = { share_registers = true }   # v92
+"0x82672FD0" = { share_registers = true }   # v92
+"0x8266E040" = { share_registers = true }   # v92
+"0x82664F20" = { share_registers = true }   # v92
+"0x82665238" = { share_registers = true }   # v92
+"0x82665638" = { share_registers = true }   # v92
 
-[rexcrt]
+[shim]
 # XAPI's fiber functions, linked into default.xex. Halo 3 runs work (map decompression) on fibers with their own
 # stacks. The real SwitchToFiber saves the caller's registers, loads the target fiber's (r1 and LR included) and
 # returns into the target, which recompiled code cannot do: it returns through the host stack. The SDK's hooks

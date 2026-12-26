@@ -20,7 +20,6 @@ set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 set(REXGLUE_PLATFORM_SWITCH ON CACHE BOOL "Build rexglue for Nintendo Switch/libnx")
 set(REXGLUE_ENABLE_TRACY OFF CACHE BOOL "Tracy is unavailable on Switch" FORCE)
-set(REXGLUE_ENABLE_PERF_COUNTERS OFF CACHE BOOL "No perf counters on Switch" FORCE)
 # REXGLUE_SWITCH_DEKO3D (-D on the command line): the deko3d renderer (docs/HowToDeko3d.md), without Vulkan.
 if(REXGLUE_SWITCH_DEKO3D)
     set(REXGLUE_USE_VULKAN OFF CACHE BOOL "deko3d build: no Vulkan" FORCE)

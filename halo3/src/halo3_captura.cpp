@@ -5,11 +5,11 @@
 // takes about 2.8 MB.
 
 #include "halo3_captura.h"
+#include "halo3_settings.h"
 
-#include <rex/cvar.h>
-#include <rex/filesystem.h>
-#include <rex/logging.h>
-#include <rex/ui/presenter.h>
+#include <rex/logging/log_category.h>
+#include <rex/platform/file.h>
+#include <rex/ui/deko3d/presentador.h>
 #include <rex/x360/render_hooks.h>
 
 #include <algorithm>
@@ -24,12 +24,6 @@
 #include <thread>
 #include <vector>
 
-REXCVAR_DEFINE_INT32(nfsmw_captura_cada_s, 0, "NFSMW",
-                     "Guardar una captura PNG de la imagen del juego cada N segundos en capturas/ "
-                     "junto al ejecutable (0 = nunca; solo para pruebas)")
-    .range(0, 3600);
-REXCVAR_DEFINE_INT32(nfsmw_captura_max, 20, "NFSMW", "Maximo de capturas por ejecucion")
-    .range(1, 1000);
 
 namespace nfsmw::captura {
 namespace {
@@ -74,15 +68,15 @@ void Chunk(std::vector<uint8_t>& salida, const char tipo[4], const std::vector<u
   PonerBe32(salida, crc);
 }
 
-// RGBX (R8 G8 B8 X8, like rex::ui::RawImage) to 8-bit RGB PNG.
-std::vector<uint8_t> CodificarPng(const rex::ui::RawImage& imagen) {
-  const uint32_t ancho = imagen.width;
-  const uint32_t alto = imagen.height;
+// RGBX (R8 G8 B8 X8, like rex::deko3d::ImagenCapturada) to 8-bit RGB PNG.
+std::vector<uint8_t> CodificarPng(const rex::deko3d::ImagenCapturada& imagen) {
+  const uint32_t ancho = imagen.ancho;
+  const uint32_t alto = imagen.alto;
   std::vector<uint8_t> crudo;
   crudo.reserve(size_t(alto) * (size_t(ancho) * 3 + 1));
   for (uint32_t y = 0; y < alto; ++y) {
     crudo.push_back(0);  // sin filtro
-    const uint8_t* fila = imagen.data.data() + size_t(y) * imagen.stride;
+    const uint8_t* fila = imagen.datos.data() + size_t(y) * ancho * 4;
     for (uint32_t x = 0; x < ancho; ++x) {
       crudo.push_back(fila[x * 4]);
       crudo.push_back(fila[x * 4 + 1]);
@@ -126,8 +120,8 @@ std::vector<uint8_t> CodificarPng(const rex::ui::RawImage& imagen) {
   return png;
 }
 
-void Bucle(std::function<rex::ui::Presenter*()> obtener_presentador, int cada_s, int maximo) {
-  const std::filesystem::path carpeta = rex::filesystem::GetExecutableFolder() / "capturas";
+void Bucle(std::function<rex::gpu::Presenter*()> obtener_presentador, int cada_s, int maximo) {
+  const std::filesystem::path carpeta = rex::platform::GetExecutableFolder() / "capturas";
   const auto inicio = std::chrono::steady_clock::now();
   for (int n = 1; n <= maximo; ++n) {
     {
@@ -136,10 +130,10 @@ void Bucle(std::function<rex::ui::Presenter*()> obtener_presentador, int cada_s,
         return;
       }
     }
-    rex::ui::Presenter* presentador = obtener_presentador ? obtener_presentador() : nullptr;
-    rex::ui::RawImage imagen;
-    if (!presentador || !presentador->CaptureGuestOutput(imagen) || !imagen.width ||
-        !imagen.height) {
+    rex::gpu::Presenter* presentador = obtener_presentador ? obtener_presentador() : nullptr;
+    rex::deko3d::ImagenCapturada imagen;
+    if (!presentador || !rex::deko3d::CapturarSalida(*presentador, imagen) || !imagen.ancho ||
+        !imagen.alto) {
       REXLOG_WARN("[captura] {}: no hay imagen del juego que capturar", n);
       continue;
     }
@@ -161,14 +155,14 @@ void Bucle(std::function<rex::ui::Presenter*()> obtener_presentador, int cada_s,
       REXLOG_WARN("[captura] No se pudo escribir {}", ruta.string());
       continue;
     }
-    REXLOG_INFO("[captura] {} ({}x{})", ruta.string(), imagen.width, imagen.height);
+    REXLOG_INFO("[captura] {} ({}x{})", ruta.string(), imagen.ancho, imagen.alto);
   }
 }
 
 }  // namespace
 
-void Arrancar(std::function<rex::ui::Presenter*()> obtener_presentador) {
-  const int cada_s = REXCVAR_GET(nfsmw_captura_cada_s);
+void Arrancar(std::function<rex::gpu::Presenter*()> obtener_presentador) {
+  const int cada_s = halo3::GetSettings().captura_cada_s.Get();
   if (cada_s <= 0 || g_hilo.joinable()) {
     return;
   }
@@ -177,9 +171,9 @@ void Arrancar(std::function<rex::ui::Presenter*()> obtener_presentador) {
     g_parar = false;
   }
   g_hilo = std::thread(Bucle, std::move(obtener_presentador), cada_s,
-                       int(REXCVAR_GET(nfsmw_captura_max)));
+                       int(halo3::GetSettings().captura_max.Get()));
   REXLOG_INFO("[captura] Una captura cada {} s (maximo {})", cada_s,
-              int(REXCVAR_GET(nfsmw_captura_max)));
+              int(halo3::GetSettings().captura_max.Get()));
 }
 
 void Parar() {

@@ -20,7 +20,7 @@ ring), `src/halo3_traductor*` (shaders) and `sdk/src/x360/deko/` (the renderer).
 | HDR | 7e3 targets, exponent bias, and byte-exact aliasing between 8_8_8_8 and 7e3 at one EDRAM base |
 | Exposure | 1x1 resolves keep their exact width and are read back to guest memory for the game's CPU |
 | 4x MSAA | Large passes draw into real 4x images, synced lazily |
-| Memory export | Particles and water detail write to guest memory. Those shaders run on the CPU (`sdk/src/x360/deko/export_cpu.cpp`), so later draws in the frame read the results; what it refuses runs on the GPU and arrives frames late |
+| Memory export | Particles and water detail write to guest memory. Those shaders run on the CPU (`sdk/src/x360/deko/export_cpu.cpp`: each is decoded once into vector operations on four points at a time), so later draws in the frame read the results; what it refuses runs on the GPU and arrives frames late |
 | Shaders | Pixel position register (`param_gen`), signed vertex and texture formats, only the written outputs declared |
 - **`getGradients`** (the HUD icons, the motion tracker and the crosshair) and the **offsets of 3D fetches** (the layers
   of the lightmaps): the translator skipped both. It now prints a warning for any texture instruction it does not know.
@@ -44,25 +44,28 @@ Measured before the fix of each row. The rows without a number wait for a consol
 
 ## Settings
 
+They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_*`, `deko_*`, `nfsmw_*`) still work there.
+
 | Setting | Default | What it does |
 |---|---|---|
-| `halo3_dibujar_geometria` | true | Draws the game |
-| `deko_compilar_solo_en_fondo` | false | Skips a draw while its shader compiles in the background, instead of stalling |
-| `deko_msaa_real` | true | Real 4x images for 4x passes |
-| `deko_exportacion_memoria` | true | Memory export |
-| `deko_export_cpu` | true | Run the exporting shaders on the CPU |
-| `deko_fotogramas_en_vuelo` | 1 | Frames recorded ahead of the GPU |
-| `deko_destinos_flotantes` | false | Float render targets for the HDR chain (testing) |
-| `halo3_bucles_estructurados_etapas` | 2 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |
-| `halo3_motion_blur` | true | The game's motion blur |
-| `deko_frontal_10_bits` | true | The finished frame in 10 bits a channel, as on the Xbox 360 |
-| `deko_exponente_texturas` | true | The power of two each texture is scaled by when read |
-| `deko_parches` | true | Triangle patches with adaptive tessellation: the water |
-| `deko_anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
-| `halo3_usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
+| `halo3.dibujar_geometria` | true | Draws the game |
+| `gpu.deko.compilar_solo_en_fondo` | true | Skips a draw while its shader compiles in the background, instead of stalling |
+| `gpu.deko.msaa_real` | true | Real 4x images for 4x passes |
+| `gpu.deko.exportacion_memoria` | true | Memory export |
+| `gpu.deko.export_cpu` | true | Run the exporting shaders on the CPU |
+| `gpu.deko.fotogramas_en_vuelo` | 1 | Frames recorded ahead of the GPU |
+| `gpu.deko.destinos_flotantes` | true | Float render targets for the HDR chain |
+| `gpu.deko.vertices_por_atributos` | true | Vertices read by the GPU's vertex fetch instead of by shader code, which has 18-20 % fewer instructions in the foliage shaders. Speed not yet measured on the console |
+| `halo3.bucles_estructurados_etapas` | 1 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |
+| `halo3.motion_blur` | true | The game's motion blur |
+| `gpu.deko.frontal_10_bits` | true | The finished frame in 10 bits a channel, as on the Xbox 360 |
+| `gpu.deko.exponente_texturas` | true | The power of two each texture is scaled by when read |
+| `gpu.deko.parches` | true | Triangle patches with adaptive tessellation: the water |
+| `gpu.deko.anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
+| `halo3.usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
 
-Diagnostics: `halo3_volcar_shaders`, `halo3_volcar_numeros`, `halo3_volcar_forma_general`, `deko_ver_resueltas`,
-`deko_volcar_pasos`, `deko_diagnostico_magenta`, `deko_sin_prueba_profundidad`, `deko_sin_estencil`.
+Diagnostics: `halo3.volcar_shaders`, `halo3.volcar_numeros`, `halo3.volcar_forma_general`, `gpu.deko.ver_resueltas`,
+`gpu.deko.volcar_pasos`, `gpu.deko.diagnostico_magenta`, `gpu.deko.sin_prueba_profundidad`, `gpu.deko.sin_estencil`.
 
 ## Checking shaders on a PC
 

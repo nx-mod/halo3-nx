@@ -9,11 +9,12 @@
 #include <system_error>
 #include <vector>
 
-#include <rex/logging.h>
+#include <rex/filesystem/xdbf.h>
+#include <rex/kernel/title_runtime.h>
+#include <rex/logging/log_category.h>
 #include <rex/platform.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/util/xdbf_utils.h>
-#include <rex/ui/image_decode.h>
+
+#include "ui/overlay/image_decode.h"
 
 #if REX_PLATFORM_SWITCH
 #include <jpeglib.h>
@@ -24,20 +25,23 @@ namespace {
 
 constexpr char kAjustes[] = R"(# Halo 3 settings. Read when the game starts. Delete this file to get the defaults back.
 
+[halo3]
 # Picture brightness: 1.0 is normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
-halo3_brightness = 1.0
+brightness = 1.0
 
 # The game's motion blur, as on the Xbox 360; false is a little faster
-halo3_motion_blur = true
+motion_blur = true
 
+[apu]
 # Mute all sound
-audio_mute = false
+mute = false
 
-# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (2 to 32)
-audio_switch_tramas_en_cola = 10
+# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (4 to 64)
+max_queued_frames = 10
 
+[gpu.deko]
 # Particles, water and light flares; false leaves them out
-deko_exportacion_memoria = true
+exportacion_memoria = true
 )";
 
 [[maybe_unused]] bool Escribir(const std::filesystem::path& ruta, const void* datos, size_t bytes) {
@@ -56,7 +60,7 @@ void EscribirAjustes(const std::filesystem::path& ruta) {
   }
 }
 
-void EscribirIcono([[maybe_unused]] const rex::system::KernelState& kernel,
+void EscribirIcono([[maybe_unused]] const rex::kernel::TitleRuntime& title,
                    [[maybe_unused]] const std::filesystem::path& carpeta) {
 #if REX_PLATFORM_SWITCH
   constexpr int kLado = 256;
@@ -65,7 +69,8 @@ void EscribirIcono([[maybe_unused]] const rex::system::KernelState& kernel,
   if (carpeta.empty() || std::filesystem::exists(ruta, ec) || ec) {
     return;
   }
-  const auto bloque = kernel.title_xdbf().icon();
+  const auto datos = title.GetTitleXDBF();
+  const auto bloque = datos ? datos->GetIcon() : rex::filesystem::XDBFBlock{};
   int ancho = 0, alto = 0;
   const std::vector<uint8_t> rgba =
       bloque.buffer ? rex::ui::DecodeImageRGBA(bloque.buffer, bloque.size, ancho, alto) : std::vector<uint8_t>();

@@ -64,7 +64,7 @@ of them, `__restgprlr_29` and `__savegprlr_29`.
 
 1. **Hooks that read their caller's registers from `ctx`.** A hook at the start of a game function that reads, for
    example, `ctx.r31` of the function that called it, now reads an old value. Mark those functions with
-   `share_registers` in `nfsmw_pal/overrides.toml`: then their callers write the variables back into `ctx` before calling
+   `share_registers = true` under `[functions]` in `halo3/overrides.toml`: then their callers write the variables back into `ctx` before calling
    them.
 2. **Functions split in pieces.** The translator splits some game functions into pieces, and the main piece jumps into
    another one (with `b`, `bctr` or a jump table) with r14-r31, `cr`, `ctr` or `xer` already set. With variables, the
@@ -77,6 +77,10 @@ of them, `__restgprlr_29` and `__savegprlr_29`.
    198 pieces are marked. `tools/lee_antes.py` finds registers that are read before they are written in the generated
    code; after marking, only two known false alarms (loops) are left. Run it after every code generation, because the
    list where the marks are kept can be regenerated.
+
+In Halo 3 the variables also cover the floating-point registers f14-f31 and the vector registers v64-v127, and the pieces
+are marked the same way. The Xbox 360 library's `setjmp` and `longjmp` (`setjmp_address`, `longjmp_address`) are
+replaced by the host's, because a jump must bring the C++ variables back too.
 
 Tried and rejected: `non_argument_as_local` (it breaks the way `__savevmx` uses register r12) and `skip_lr` (the game
 reads `ctx.lr` in 21 places).

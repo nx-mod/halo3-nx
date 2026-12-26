@@ -3,8 +3,8 @@
 
 #include <filesystem>
 
-namespace rex::system {
-class KernelState;
+namespace rex::kernel {
+class TitleRuntime;
 }
 
 namespace halo3::first_run {
@@ -13,6 +13,6 @@ namespace halo3::first_run {
 void EscribirAjustes(const std::filesystem::path& ruta);
 
 // icon.jpg, 256x256, for a forwarder: the title image in the game's own executable. An existing one is left alone.
-void EscribirIcono(const rex::system::KernelState& kernel, const std::filesystem::path& carpeta);
+void EscribirIcono(const rex::kernel::TitleRuntime& title, const std::filesystem::path& carpeta);
 
 }  // namespace halo3::first_run

@@ -2,12 +2,10 @@
 
 #include "halo3_shaders.h"
 
-#include <rex/logging.h>
+#include <rex/logging/log_category.h>
 
 #include "halo3_shader_library.h"  // the library file format
-#if HALO3_DEKO3D
 #include "halo3_traductor.h"
-#endif
 
 #define XXH_INLINE_ALL
 #include <xxhash.h>
@@ -153,9 +151,7 @@ ShadersHalo::~ShadersHalo() = default;
 bool ShadersHalo::cargada() const { return datos_->cargada; }
 bool ShadersHalo::activo() const { return datos_->cargada || datos_->traductor; }
 void ShadersHalo::HabilitarTraductor() {
-#if HALO3_DEKO3D
   datos_->traductor = true;
-#endif
 }
 size_t ShadersHalo::Cantidad() const { return datos_->entradas.size(); }
 EstadisticasShaders ShadersHalo::Estadisticas() const { return datos_->estadisticas; }
@@ -258,7 +254,6 @@ const EntradaShader* ShadersHalo::Traducida(bool vertices, std::span<const uint3
       Clave(vertices, microcodigo) ^ (uint64_t(interpoladores) << 56) ^ (uint64_t(posicion_pixel & 0xFF) << 48);
   if (const auto it = d.cache_traducidas.find(clave); it != d.cache_traducidas.end()) return it->second;
   const EntradaShader* r = nullptr;
-#if HALO3_DEKO3D
   EntradaShader& e = d.traducidas.emplace_back();
   std::string error;
   if (TraducirMicrocodigo(vertices, microcodigo, interpoladores, posicion_pixel, e, error)) {
@@ -272,7 +267,6 @@ const EntradaShader* ShadersHalo::Traducida(bool vertices, std::span<const uint3
     std::fprintf(stderr, "[halo3] %s shader %016llX: el traductor no puede: %s\n", vertices ? "vertex" : "pixel",
                  static_cast<unsigned long long>(clave), error.c_str());
   }
-#endif
   d.cache_traducidas.emplace(clave, r);
   return r;
 }

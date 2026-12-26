@@ -6,7 +6,7 @@
 ## Deploy
 
 ```
-curl -T halo3/out/sw2/halo3.nro ftp://<switch-ip>:5000/switch/halo3-nx/halo3.nro
+curl -T halo3/out/lto/halo3.nro ftp://<switch-ip>:5000/switch/halo3-nx/halo3.nro
 ```
 
 Keep the ELF of every NRO you copy: crash and profile offsets only resolve against the same build.
@@ -22,4 +22,4 @@ Next to the NRO, in `logs/rex/`. These survive a crash; `halo3.log` and `halo3-e
 | `rex_crash.log` | Fault and backtrace, appended: read the last block |
 
 Console crash reports: `sdmc:/atmosphere/crash_reports/`. Read an offset with
-`aarch64-none-elf-addr2line -f -e halo3/out/sw2/halo3 <offset>`.
+`aarch64-none-elf-addr2line -f -e halo3/out/lto/halo3 <offset>`.

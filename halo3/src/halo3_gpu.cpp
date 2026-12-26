@@ -4,25 +4,22 @@
 //   Stands in for the Xbox 360 GPU, so the game runs past its first frame. The game's own Direct3D keeps
 //   running unchanged and writes its list of GPU commands (the PM4 ring). A thread reads that list and does
 //   what the game waits for:
-//     1. MMIO registers at 0x7FC80000, with the fixed values the SDK's emulation returns;
+//     1. the GPU registers, with the fixed values the SDK's emulation returns;
 //     2. the ring read pointer, written back where the game watches it (it spins on it to know how much
 //        room is left);
 //     3. interrupts: vblank, and PM4_INTERRUPT packets (the GPU reached that point of the ring);
 //     4. GPU writes to memory (MEM_WRITE, COND_WRITE, REG_TO_MEM, EVENT_WRITE_*, scratch registers), as in
-//        the SDK's graphics/command_processor.cpp. Occlusion queries report 1000 samples, like the SDK.
-//   Draws, copies and Swaps are counted, not drawn yet. The deko3d renderer will be built on this ring reader,
-//   as NFS's is (nfsmw_nativo_sistema.cpp in the tag multi-game-final, which this follows).
+//        the SDK's gpu/xenos/command_processor.cpp. Occlusion queries report 1000 samples, like the SDK.
+//   Draws, copies and Swaps go to the SDK's deko3d renderer (rex/x360/deko).
 //
-// Presentation (the deko3d build): the SDK's deko3d provider and presenter (rex/ui/deko3d/presentador.h). ReXApp
-// sees them and sets up the window and the ImGui overlay as usual; until the renderer refreshes the guest output,
-// the presenter paints black under the overlay.
-//
-// Without it the runtime drops the game's Vd* calls ("no GPU emulation loaded") and the render thread waits
-// forever for a GPU that never reads its commands.
+// Presentation: the SDK's Xenos driver base owns the window, the presenter (rex/ui/deko3d/presentador.h) and the
+// overlay. The renderer refreshes the presenter's guest output at each Swap.
 
-#include "halo3_gpu.h"
+#include "halo3_settings.h"
 #include "halo3_shaders.h"
 #include "halo3_traductor.h"
+#include "halo3_captura.h"  // PNG captures (halo3.captura_cada_s)
+#include "halo3_tiras.h"
 
 #include <algorithm>
 #include <array>
@@ -32,59 +29,47 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstring>
+#include <format>
 #include <iterator>
 #include <mutex>
 #include <vector>
 
+#include <rex/driver_module.h>
+#include <rex/driver_registration.h>
+#include <rex/gpu/graphics_system.h>
+#include <rex/logging/log_category.h>
+#include <rex/memory/endian.h>
+#include <rex/platform/file.h>
+#include <rex/platform/thread.h>
+#include <rex/xenos/packet.h>
+#include <rex/xenos/register.h>
+
 #include <rex/ui/deko3d/cache_dksh.h>
-#include <rex/graphics/registers.h>
-#include <rex/graphics/xenos.h>
-#include <rex/kernel/xboxkrnl/video.h>
-#include <rex/logging.h>
-#include <rex/memory/utils.h>
-#include <rex/system/function_dispatcher.h>
-#include <rex/system/kernel_state.h>
-#include <rex/system/xmemory.h>
-#include <rex/system/xobject.h>
-#include <rex/system/xthread.h>
-#include <rex/system/xtypes.h>
-#include <rex/system/xvideo.h>
-#include <rex/thread.h>
-#include <rex/types.h>
-#include <rex/ui/graphics_provider.h>
-#include <rex/ui/presenter.h>
-#include <rex/ui/windowed_app_context.h>
-
-#include <rex/cvar.h>
-#include <rex/filesystem.h>
-#if HALO3_DEKO3D
-#include "halo3_tiras.h"
-#include "halo3_captura.h"  // PNG captures (nfsmw_captura_cada_s)
 #include <rex/ui/deko3d/presentador.h>
-#include <rex/x360/deko/destinos.h>
 #include <rex/x360/decodificador.h>
-#endif
+#include <rex/x360/deko/destinos.h>
+#include <rex/x360/guest_physical.h>
 
-#if REX_PLATFORM_SWITCH
-extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/core/threading_switch.cpp
-#endif
+#include "gpu/xenos/command_processor.h"
+#include "gpu/xenos/xenos_graphics_driver_base.h"
+
+extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
 
 namespace halo3::gpu {
 
-std::atomic<uint64_t> g_swaps{0};
-
 namespace {
 
-namespace xenos = rex::graphics::xenos;
-using rex::X_STATUS;  // X_STATUS_SUCCESS and X_STATUS_UNSUCCESSFUL need it too
+namespace xenos = rex::xenos;
+using rex::ErrorCategory;
+using rex::u32;
+
+constexpr uint32_t Reg(xenos::Register r) { return static_cast<uint32_t>(r); }
+
 using Clock = std::chrono::steady_clock;
 
-constexpr uint32_t kMmioBase = 0x7FC80000;
-constexpr uint32_t kMmioMask = 0xFFFF0000;
-constexpr uint32_t kMmioSize = 0x0000FFFF;
 constexpr uint32_t kRegisterCount = 0x5003;  // RegisterFile::kRegisterCount
 
-constexpr uint32_t kRegCpRbWptr = rex::graphics::XE_GPU_REG_CP_RB_WPTR;
+constexpr uint32_t kRegCpRbWptr = Reg(xenos::Register::CP_RB_WPTR);
 constexpr uint32_t kRegRbEdramTiming = 0x0F00;
 constexpr uint32_t kRegRbBcControl = 0x0F01;
 constexpr uint32_t kRegD1ModeVCounter = 0x194C;
@@ -141,196 +126,110 @@ uint32_t ConstantBase(uint32_t type_index) {
   }
 }
 
-// Geometry draws to the deko3d renderer. Off until they make a picture: on, the shader translation and compiles
-// starved the game (0 fps, audio static once the menu loaded), and the screen stayed black anyway.
-// The offline shader library (halo3/tools). Off: it predates the translator's vertex fixes (the vertex index in r0.x,
-// mini fetch strides), its vertex shaders match the game's only approximately, and the run-time translator now
-// covers every shader; the DKSH cache keeps the translated ones from recompiling.
-REXCVAR_DEFINE_BOOL(halo3_usar_biblioteca_shaders, false, "Halo3",
-                    "Use halo3_shaders_dk.nfsp beside the NRO for the shaders it has (off = translate every shader)")
-    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-REXCVAR_DEFINE_BOOL(halo3_dibujar_geometria, true, "Halo3",
-                    "Send geometry draws to the deko3d renderer (off = nothing is drawn, for testing)")
-    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-
-// The front buffer reaches the output already gamma-encoded, and the ramp the game loads (0 60 186 454 1021 of 1023 at
-// 0 64 128 192 255) darkens it far too much. By default the output applies only the console's own display correction,
-// the ramp Direct3D loads before the game's (0 196 467 748 1023), with halo3_brightness on top.
-REXCVAR_DEFINE_DOUBLE(halo3_brightness, 1.0, "Halo3", "Picture brightness: 1.0 normal, above brighter, below darker")
-    .range(0.5, 2.0);
-REXCVAR_DEFINE_BOOL(halo3_motion_blur, true, "Halo3",
-                    "The game's motion blur, as on the Xbox 360. false = off, about 5 ms of GPU time less a frame at "
-                    "307 MHz");
-REXCVAR_DEFINE_BOOL(halo3_tiras_de_una, false, "Halo3",
-                    "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
-REXCVAR_DEFINE_BOOL(halo3_game_ramp, false, "Halo3", "Use the gamma ramp the game loads as it is (dark; testing)");
-
-// The ring thread's Horizon priority. The SDK starts it at 0x2C, the same as the vblank thread and the presenter, and
-// Horizon does not time-slice threads of equal priority above 0x3B: a busy ring kept them waiting for a core. One step
-// lower lets them in (measured on NFS: only half of its frames reached the screen before).
-REXCVAR_DEFINE_INT32(halo3_anillo_prioridad, 0x2D, "Halo3",
-                     "Switch: priority of the thread that reads the GPU command ring (0x2C-0x3B; 0 = the SDK's, 0x2C)")
-    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-
-class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
+// The SDK's Xenos driver, with its window and presenter, and this file's ring reader in the place of its command
+// processor.
+class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
  public:
-  RingGraphicsSystem() : registers_(kRegisterCount, 0) { IniciarRampas(); }
-  ~RingGraphicsSystem() override { Shutdown(); }
+  Halo3GraphicsDriver() : registers_(kRegisterCount, 0) { IniciarRampas(); }
+  ~Halo3GraphicsDriver() override { Parar(); }
 
-  X_STATUS SetupPresentation(rex::ui::WindowedAppContext* app_context) override {
-#if HALO3_DEKO3D
-    if (presenter_) {
-      return X_STATUS_SUCCESS;
-    }
-    app_context_ = app_context;
-    if (!provider_) {
-      provider_ = rex::deko3d::ProveedorDeko3d::Crear();  // a deko3d failure ends the process, logged
-      if (!provider_) {
-        REXLOG_ERROR("[gpu] could not create the deko3d device");
-        return X_STATUS_UNSUCCESSFUL;
-      }
-    }
-    auto create = [this]() { presenter_ = provider_->CreatePresenter(); };
-    if (app_context_) {
-      app_context_->CallInUIThreadSynchronous(create);
-    } else {
-      create();
-    }
-    if (!presenter_) {
-      REXLOG_ERROR("[gpu] could not create the deko3d presenter");
-      return X_STATUS_UNSUCCESSFUL;
-    }
-    REXLOG_INFO("[gpu] deko3d presenter up (the game's frames come with the renderer)");
-#else
-    (void)app_context;
-#endif
-    return X_STATUS_SUCCESS;
-  }
+  std::string_view GetName() const override { return "halo3"; }
 
-  X_STATUS SetupGuestGpu(rex::runtime::FunctionDispatcher* dispatcher,
-                         rex::system::KernelState* kernel_state) override {
-    dispatcher_ = dispatcher;
-    kernel_state_ = kernel_state;
-    memory_ = dispatcher->memory();
-    if (!mmio_registered_) {
-      mmio_registered_ =
-          memory_->AddVirtualMappedRange(kMmioBase, kMmioMask, kMmioSize, this, &ReadMmio, &WriteMmio);
-      if (!mmio_registered_) {
-        REXLOG_ERROR("[gpu] could not register the GPU's MMIO range");
-        return X_STATUS_UNSUCCESSFUL;
-      }
+  [[nodiscard]] rex::Result<void> AttachTitle(const rex::TitleInfo& info, rex::IPhysicalMemory& memory,
+                                              rex::IPhysicalWriteWatch&, rex::IGuestInterrupts& interrupts) override {
+    title_info_ = info;
+    interrupts_ = &interrupts;
+    memory_ = rex::x360::GuestPhysical::From(memory);
+    if (!memory_.base) {
+      return rex::Err(ErrorCategory::kRuntime, "the guest's physical memory is not one block");
     }
     if (active_.exchange(true)) {
-      return X_STATUS_SUCCESS;
+      return rex::Ok();
     }
     last_report_ = Clock::now();
-    if (kRegD1ModeVblankVlineStatus < registers_.size()) {
-      registers_[kRegD1ModeVblankVlineStatus] = 1;  // a vblank pending at start, as the reference port does
+    registers_[kRegD1ModeVblankVlineStatus] = 1;  // a vblank pending at start, as the reference port does
+    auto vblank = interrupts.StartHostThread("GPU vblank", [this](std::stop_token) { VblankLoop(); });
+    if (!vblank) {
+      Parar();
+      return std::unexpected(vblank.error());
     }
-    vblank_thread_ = rex::system::object_ref<rex::system::XHostThread>(new rex::system::XHostThread(
-        kernel_state_, 128 * 1024, 0, [this]() { return VblankLoop(); }));
-    vblank_thread_->set_name("GPU vblank");
-    vblank_thread_->Create();
-    ring_thread_ = rex::system::object_ref<rex::system::XHostThread>(new rex::system::XHostThread(
-        kernel_state_, 128 * 1024, 0, [this]() { return RingLoop(); }));
-    ring_thread_->set_name("GPU ring");
-    ring_thread_->Create();
-    REXLOG_INFO("[gpu] ring reader started (no drawing yet)");
-    return X_STATUS_SUCCESS;
+    vblank_thread_ = std::move(*vblank);
+    auto ring = interrupts.StartHostThread("GPU ring", [this](std::stop_token) { RingLoop(); });
+    if (!ring) {
+      Parar();
+      return std::unexpected(ring.error());
+    }
+    ring_thread_ = std::move(*ring);
+    REXGPU_INFO("[gpu] ring reader started");
+    return rex::Ok();
   }
 
-  bool has_presentation() const override { return presenter_ != nullptr; }
-  rex::ui::GraphicsProvider* provider() const override { return provider_.get(); }
-  rex::ui::Presenter* presenter() const override { return presenter_.get(); }
+  void DetachTitle() override { Parar(); }
 
-  void SetInterruptCallback(uint32_t callback, uint32_t user_data) override {
-    callback_data_.store(user_data, std::memory_order_release);
-    callback_.store(callback, std::memory_order_release);
-    REXLOG_INFO("[gpu] interrupt callback {:08X} ({:08X})", callback, user_data);
+  void Shutdown() override {
+    Parar();
+    XenosGraphicsDriverBase::Shutdown();
   }
 
-  void InitializeRingBuffer(uint32_t ptr, uint32_t size_log2) override {
+  void InitializeRingBuffer(u32 ptr, u32 size_log2) override {
     // As in CommandProcessor::InitializeRingBuffer: (1 << (size_log2 + 3)) bytes.
     ring_words_.store(uint32_t(1) << (size_log2 + 1), std::memory_order_release);
     ring_base_.store(ptr, std::memory_order_release);
     ring_generation_.fetch_add(1, std::memory_order_acq_rel);
-    REXLOG_INFO("[gpu] ring at {:08X}, {} words", ptr, uint32_t(1) << (size_log2 + 1));
+    REXGPU_INFO("[gpu] ring at {:08X}, {} words", ptr, uint32_t(1) << (size_log2 + 1));
   }
 
-  void EnableReadPointerWriteBack(uint32_t ptr, uint32_t block_size_log2) override {
-    (void)block_size_log2;
+  void EnableReadPointerWriteBack(u32 ptr, u32) override {
     read_pointer_writeback_.store(ptr, std::memory_order_release);
   }
 
-  void Shutdown() override {
-#if HALO3_DEKO3D
-    nfsmw::captura::Parar();
-#endif
-    if (!active_.exchange(false)) {
-      DestroyPresentation();
-      return;
-    }
-    {
-      std::lock_guard<std::mutex> lock(ring_mutex_);
-    }
-    ring_cv_.notify_all();
-    if (ring_thread_) {
-      ring_thread_->Wait(0, 0, 0, nullptr);
-      ring_thread_.reset();
-    }
-    if (vblank_thread_) {
-      vblank_thread_->Wait(0, 0, 0, nullptr);
-      vblank_thread_.reset();
-    }
-    DestroyPresentation();
-  }
+  void ClearCaches() override {}
+  void InvalidateGPUMemory() override {}
 
-  // After the threads: the presenter goes before its provider, on the UI thread.
-  void DestroyPresentation() {
-    destinos_.reset();  // frees its deko3d memory before the device goes
-    if (presenter_) {
-      if (app_context_) {
-        app_context_->CallInUIThreadSynchronous([this]() { presenter_.reset(); });
-      }
-      presenter_.reset();
+ protected:
+  void CreateProvider(bool with_presentation) override {
+    if (with_presentation) {
+      provider_ = rex::deko3d::ProveedorDeko3d::Crear();  // a deko3d failure ends the process, logged
     }
-    provider_.reset();
   }
+  // Never called: AttachTitle starts the ring reader.
+  std::unique_ptr<rex::gpu::CommandProcessor> CreateCommandProcessor() override { return nullptr; }
 
  private:
-  // --- MMIO registers ---------------------------------------------------------
-
-  static uint32_t ReadMmio(void* ppc_context, void* context, uint32_t address) {
-    (void)ppc_context;
-    return static_cast<RingGraphicsSystem*>(context)->ReadMmioRegister(address);
+  // Ends the two threads and frees the renderer's deko3d memory, which has to go before the device.
+  void Parar() {
+    nfsmw::captura::Parar();
+    if (active_.exchange(false)) {
+      {
+        std::lock_guard<std::mutex> lock(ring_mutex_);
+      }
+      ring_cv_.notify_all();
+    }
+    ring_thread_ = {};
+    vblank_thread_ = {};
+    destinos_.reset();
+    interrupts_ = nullptr;
   }
 
-  static void WriteMmio(void* ppc_context, void* context, uint32_t address, uint32_t value) {
-    (void)ppc_context;
-    static_cast<RingGraphicsSystem*>(context)->WriteMmioRegister(address, value);
-  }
+  // --- Registers the game reads and writes itself -----------------------------
 
-  // The same fixed values as the SDK's emulation (graphics/graphics_system.cpp).
-  uint32_t ReadMmioRegister(uint32_t address) {
-    const uint32_t r = (address & 0xFFFF) / 4;
+  // The same fixed values as the SDK's emulation.
+ public:
+  u32 ReadRegister(u32 r) override {
     switch (r) {
       case kRegRbEdramTiming:
         return 0x08100748;
       case kRegRbBcControl:
         return 0x0000200E;
       case kRegD1ModeVCounter: {
-        rex::system::X_VIDEO_MODE mode;
-        rex::kernel::xboxkrnl::VdQueryVideoMode(&mode);
-        return std::min(uint32_t(mode.display_height), uint32_t(0x0FFF));
+        return std::min(title_info_.video_mode.height, uint32_t(0x0FFF));
       }
       // kRegD1ModeVblankVlineStatus (0x1951) reads from the mirror: it is set to 1 only transiently on each
       // vblank (see Interrupt) and cleared by the game. A constant 1 made the game wait forever for the vblank
       // to end -> the frame loop stalled and nothing presented. (Ref: halo3-nx-xenonrecomp e4c835ef.)
       case kRegD1ModeViewportSize: {
-        rex::system::X_VIDEO_MODE mode;
-        rex::kernel::xboxkrnl::VdQueryVideoMode(&mode);
-        const uint32_t width = std::min(uint32_t(mode.display_width), uint32_t(0x0FFF));
-        const uint32_t height = std::min(uint32_t(mode.display_height), uint32_t(0x0FFF));
+        const uint32_t width = std::min(title_info_.video_mode.width, uint32_t(0x0FFF));
+        const uint32_t height = std::min(title_info_.video_mode.height, uint32_t(0x0FFF));
         return (width << 16) | height;
       }
       default:
@@ -338,8 +237,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
   }
 
-  void WriteMmioRegister(uint32_t address, uint32_t value) {
-    const uint32_t r = (address & 0xFFFF) / 4;
+  void WriteRegister(u32 r, u32 value) override {
     if (r < kRegisterCount) {
       Cambio(r, value);
       registers_[r] = value;  // no side effects through MMIO (graphics_system.cpp)
@@ -358,6 +256,8 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
   }
 
+
+ private:
   uint32_t Register(uint32_t index) const { return index < kRegisterCount ? registers_[index] : 0; }
 
   // Register writes from the ring, with the side effects the game relies on.
@@ -457,7 +357,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
 
   // The console's display correction for a television (sRGB values to BT.709's curve), after the brightness setting.
   static float CorreccionPantalla(float valor) {
-    const double brillo = std::clamp(double(REXCVAR_GET(halo3_brightness)), 0.5, 2.0);
+    const double brillo = std::clamp(double(halo3::GetSettings().brightness.Get()), 0.5, 2.0);
     const double v = std::pow(double(valor), 1.0 / brillo);
     const double lineal = v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
     return float(lineal < 0.018 ? 4.5 * lineal : 1.099 * std::pow(lineal, 0.45) - 0.099);
@@ -474,7 +374,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     std::array<std::array<uint16_t, 3>, 256> tabla = rampa_256_;
     if (pwl) {
       // The output table is indexed by the 8-bit frame value; the PWL takes the 10-bit one.
-      const bool del_juego = REXCVAR_GET(halo3_game_ramp);
+      const bool del_juego = halo3::GetSettings().game_ramp.Get();
       for (uint32_t i = 0; i < 256; ++i) {
         if (!del_juego) {
           const float salida = CorreccionPantalla(float(i) / 255.0f);
@@ -501,11 +401,11 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
   }
 
-  void WriteRegister(uint32_t index, uint32_t value) {
+  void EscribirRegistro(uint32_t index, uint32_t value) {
     if (index >= kRegisterCount) {
       return;
     }
-    if (index == rex::graphics::XE_GPU_REG_COHER_STATUS_HOST) {
+    if (index == Reg(xenos::Register::COHER_STATUS_HOST)) {
       value |= UINT32_C(0x80000000);
     }
     Cambio(index, value);
@@ -515,23 +415,23 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
     // Scratch registers are mirrored to memory (SCRATCH_ADDR) for the ones SCRATCH_UMSK selects: the game
     // waits on those values to know where the GPU is.
-    if (index >= rex::graphics::XE_GPU_REG_SCRATCH_REG0 && index <= rex::graphics::XE_GPU_REG_SCRATCH_REG7) {
-      const uint32_t n = index - rex::graphics::XE_GPU_REG_SCRATCH_REG0;
-      if ((UINT32_C(1) << n) & registers_[rex::graphics::XE_GPU_REG_SCRATCH_UMSK]) {
-        const uint32_t address = registers_[rex::graphics::XE_GPU_REG_SCRATCH_ADDR] + n * 4;
-        rex::memory::store_and_swap<uint32_t>(memory_->TranslatePhysical(address), value);
+    if (index >= Reg(xenos::Register::SCRATCH_REG0) && index <= Reg(xenos::Register::SCRATCH_REG7)) {
+      const uint32_t n = index - Reg(xenos::Register::SCRATCH_REG0);
+      if ((UINT32_C(1) << n) & registers_[Reg(xenos::Register::SCRATCH_UMSK)]) {
+        const uint32_t address = registers_[Reg(xenos::Register::SCRATCH_ADDR)] + n * 4;
+        rex::memory::store_and_swap<uint32_t>(memory_.TranslatePhysical(address), value);
       }
     }
   }
 
   // A run of float constants (0x4000-0x47FF, most of what the ring writes: thousands of dwords a frame) in one
   // pass: the changed ones stored, each stage's generation bumped and its written range widened once, not per dword
-  // as WriteRegister does (the H3Recomp PC port's fast path for these runs). Anything else goes through WriteRegister.
+  // as EscribirRegistro does (the H3Recomp PC port's fast path for these runs). Anything else goes through WriteRegister.
   template <class Valor>
   void EscribirConstantes(uint32_t index, uint32_t n, Valor&& valor) {
     if (index < 0x4000 || uint64_t(index) + n > 0x4800) {
       for (uint32_t i = 0; i < n; ++i) {
-        WriteRegister(index + i, valor(i));
+        EscribirRegistro(index + i, valor(i));
       }
       return;
     }
@@ -562,13 +462,13 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
 
   uint32_t ReadMemory(uint32_t address) const {
     uint32_t value;
-    std::memcpy(&value, memory_->TranslatePhysical(address & ~uint32_t(0x3)), sizeof(value));
-    return xenos::GpuSwap(value, static_cast<xenos::Endian>(address & 0x3));
+    std::memcpy(&value, memory_.TranslatePhysical(address & ~uint32_t(0x3)), sizeof(value));
+    return xenos::GPUSwap(value, static_cast<xenos::Endian>(address & 0x3));
   }
 
   void WriteMemory(uint32_t address, uint32_t value) {
-    const uint32_t swapped = xenos::GpuSwap(value, static_cast<xenos::Endian>(address & 0x3));
-    std::memcpy(memory_->TranslatePhysical(address & ~uint32_t(0x3)), &swapped, sizeof(swapped));
+    const uint32_t swapped = xenos::GPUSwap(value, static_cast<xenos::Endian>(address & 0x3));
+    std::memcpy(memory_.TranslatePhysical(address & ~uint32_t(0x3)), &swapped, sizeof(swapped));
   }
 
   // --- Threads ----------------------------------------------------------------
@@ -579,17 +479,17 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     if (destinos_) {
       return true;
     }
-    if (!provider_ || !presenter_) {
+    if (!provider_ || !GetHostPresenter()) {
       return false;
     }
     rex::deko3d::FijarSalCache(halo3::HuellaPreludio());  // the cache keeps only this prelude's shaders
     destinos_ = rex::x360::CrearDestinosDeko3d(
         static_cast<rex::deko3d::ProveedorDeko3d*>(provider_.get()), memory_);
     if (destinos_) {
-      REXLOG_INFO("[gpu] deko3d renderer backend up");
+      REXGPU_INFO("[gpu] deko3d renderer backend up");
       // The translated shaders (halo3/tools, built from the maps; not shipped) next to the NRO.
-      const auto biblioteca = rex::filesystem::GetExecutableFolder() / "halo3_shaders_dk.nfsp";
-      static const bool con_biblioteca = REXCVAR_GET(halo3_usar_biblioteca_shaders);
+      const auto biblioteca = rex::platform::GetExecutableFolder() / "halo3_shaders_dk.nfsp";
+      static const bool con_biblioteca = halo3::GetSettings().usar_biblioteca_shaders.Get();
       if (con_biblioteca && shaders_.Cargar(biblioteca)) {
         std::fprintf(stderr, "[gpu] shader library: %zu shaders\n", shaders_.Cantidad());
       } else {
@@ -597,35 +497,25 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
                      biblioteca.string().c_str());
       }
       shaders_.HabilitarTraductor();  // what the library does not have
-      nfsmw::captura::Arrancar([this]() { return presenter_.get(); });  // only with nfsmw_captura_cada_s set
+      nfsmw::captura::Arrancar([this]() { return GetHostPresenter(); });  // only with nfsmw_captura_cada_s set
     }
     return destinos_ != nullptr;
   }
 
-  // Runs the game's interrupt callback on the calling thread (one of ours, an XHostThread).
+  // Runs the game's interrupt callback on the calling thread, one of the two that StartHostThread made.
   void Interrupt(uint32_t source, uint32_t cpu) {
-    const uint32_t callback = callback_.load(std::memory_order_acquire);
-    if (!callback || !dispatcher_) {
-      return;
-    }
-    auto* thread = rex::system::XThread::GetCurrentThread();
-    if (!thread) {
-      return;
-    }
-    thread->SetActiveCpu(uint8_t(cpu));
-    // The game's graphics interrupt callback ignores a vblank unless the vblank status register says one is
-    // pending (source 0 = vblank). Set it here; the callback reads and clears it.
-    if (source == 0 && kRegD1ModeVblankVlineStatus < registers_.size()) {
+    // The game's callback ignores a vblank unless the vblank status register says one is pending (source 0 = vblank).
+    // Set it here; the callback reads and clears it.
+    if (source == 0) {
       registers_[kRegD1ModeVblankVlineStatus] |= 1;
     }
-    uint64_t args[] = {source, callback_data_.load(std::memory_order_acquire)};
-    dispatcher_->ExecuteInterrupt(thread->thread_state(), callback, args, 2);
+    if (auto raised = interrupts_->RaiseGraphicsInterrupt(source, cpu); !raised) {
+      REXGPU_ERROR("[gpu] interrupt refused: {}", raised.error().message);
+    }
   }
 
-  int VblankLoop() {
-    rex::system::X_VIDEO_MODE mode;
-    rex::kernel::xboxkrnl::VdQueryVideoMode(&mode);
-    const double hz = std::max(1.0, double(float(mode.refresh_rate)));
+  void VblankLoop() {
+    const double hz = std::max(1.0, double(title_info_.video_mode.refresh_rate));
     const auto interval =
         std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / hz));
     auto next = Clock::now() + interval;
@@ -641,18 +531,15 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         Interrupt(0, 2);
         next += interval;
       }
-      rex::thread::Sleep(std::chrono::milliseconds(1));
+      rex::platform::SleepFor(std::chrono::milliseconds(1));
     }
-    return 0;
   }
 
-  int RingLoop() {
-#if REX_PLATFORM_SWITCH
-    if (const int32_t priority = REXCVAR_GET(halo3_anillo_prioridad); priority >= 0x2C && priority <= 0x3B) {
+  void RingLoop() {
+    if (const int32_t priority = halo3::GetSettings().anillo_prioridad.Get(); priority >= 0x2C && priority <= 0x3B) {
       const bool ok = RexSwitchSetCurrentThreadPriorityOk(priority);
-      REXLOG_INFO("[gpu] ring thread at priority {:#x}{}", priority, ok ? "" : " (refused)");
+      REXGPU_INFO("[gpu] ring thread at priority {:#x}{}", priority, ok ? "" : " (refused)");
     }
-#endif
     uint32_t read = 0;
     uint32_t generation = 0;
     while (active_.load(std::memory_order_acquire)) {
@@ -683,7 +570,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         continue;
       }
       Reader reader;
-      reader.base = memory_->TranslatePhysical(base);
+      reader.base = memory_.TranslatePhysical(base);
       reader.mask = words - 1;
       reader.pos = read;
       reader.end = written;
@@ -695,10 +582,9 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
       read = reader.pos;
       const uint32_t writeback = read_pointer_writeback_.load(std::memory_order_acquire);
       if (writeback) {
-        rex::memory::store_and_swap<uint32_t>(memory_->TranslatePhysical(writeback), read);
+        rex::memory::store_and_swap<uint32_t>(memory_.TranslatePhysical(writeback), read);
       }
     }
-    return 0;
   }
 
   // One line every kReportEvery, on the ring thread, so the log shows whether the game is advancing.
@@ -709,7 +595,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     }
     const double seconds = std::chrono::duration<double>(now - last_report_).count();
     last_report_ = now;
-    REXLOG_INFO("[gpu] {:.1f} s: {} swaps ({:.1f}/s), {} draws, {} packets, {} vblanks, {} waits cut short",
+    REXGPU_INFO("[gpu] {:.1f} s: {} swaps ({:.1f}/s), {} draws, {} packets, {} vblanks, {} waits cut short",
                 seconds, swaps_ - reported_swaps_, double(swaps_ - reported_swaps_) / seconds,
                 draws_ - reported_draws_, packets_ - reported_packets_,
                 vblanks_.load(std::memory_order_relaxed), waits_cut_short_);
@@ -745,15 +631,15 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t index = packet & 0x7FFF;
         const bool one_register = (packet >> 15) & 0x1;
         for (uint32_t i = 0; i < count; ++i) {
-          WriteRegister(one_register ? index : index + i, data.Read());
+          EscribirRegistro(one_register ? index : index + i, data.Read());
         }
         break;
       }
       case 1: {
         const uint32_t value1 = data.Read();
         const uint32_t value2 = data.Read();
-        WriteRegister(packet & 0x7FF, value1);
-        WriteRegister((packet >> 11) & 0x7FF, value2);
+        EscribirRegistro(packet & 0x7FF, value1);
+        EscribirRegistro((packet >> 11) & 0x7FF, value2);
         break;
       }
       case 2:
@@ -768,29 +654,29 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   using Tiras = halo3::Tiras;
 
   bool EnTira() const {
-    return (registers_[rex::graphics::XE_GPU_REG_RB_SURFACE_INFO] & 0x3FFF) == tiras_pitch_ && AltoTijera() == tiras_.alto();
+    return (registers_[Reg(xenos::Register::RB_SURFACE_INFO)] & 0x3FFF) == tiras_pitch_ && AltoTijera() == tiras_.alto();
   }
-  uint32_t AltoTijera() const { return (registers_[rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_BR] >> 16) & 0x3FFF; }
+  uint32_t AltoTijera() const { return (registers_[Reg(xenos::Register::PA_SC_WINDOW_SCISSOR_BR)] >> 16) & 0x3FFF; }
 
   Tiras::Accion PasoTiras(uint32_t initiator, bool es_copia) {
-    static const bool de_una = REXCVAR_GET(halo3_tiras_de_una);
+    static const bool de_una = halo3::GetSettings().tiras_de_una.Get();
     if (!de_una) return Tiras::Accion::kNormal;
     const auto mezclar = [](uint64_t h, uint32_t v) { return (h ^ v) * 0x9E3779B97F4A7C15ull + (h >> 29); };
     uint64_t firma = mezclar(es_copia ? 1 : 2, initiator);
-    firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_MODECONTROL));
-    firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO));
+    firma = mezclar(firma, Register(Reg(xenos::Register::RB_MODECONTROL)));
+    firma = mezclar(firma, Register(Reg(xenos::Register::RB_SURFACE_INFO)));
     if (es_copia) {
-      firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_COPY_CONTROL));
+      firma = mezclar(firma, Register(Reg(xenos::Register::RB_COPY_CONTROL)));
     } else {
-      firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_RB_DEPTHCONTROL));
+      firma = mezclar(firma, Register(Reg(xenos::Register::RB_DEPTHCONTROL)));
       if (((initiator >> 6) & 0x3) == uint32_t(xenos::SourceSelect::kDMA)) {
-        firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_VGT_DMA_BASE));
-        firma = mezclar(firma, Register(rex::graphics::XE_GPU_REG_VGT_DMA_SIZE));
+        firma = mezclar(firma, Register(Reg(xenos::Register::VGT_DMA_BASE)));
+        firma = mezclar(firma, Register(Reg(xenos::Register::VGT_DMA_SIZE)));
       }
     }
-    const uint32_t ventana = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_OFFSET);
+    const uint32_t ventana = Register(Reg(xenos::Register::PA_SC_WINDOW_OFFSET));
     const int32_t offset_y = int32_t(((ventana >> 16) & 0x7FFF) << 17) >> 17;
-    const uint32_t pitch = Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO) & 0x3FFF;
+    const uint32_t pitch = Register(Reg(xenos::Register::RB_SURFACE_INFO)) & 0x3FFF;
     if (offset_y < 0 && !tiras_.activo()) tiras_vistas_ = true;
     AnotarTira(initiator, es_copia, offset_y, pitch);
     const Tiras::Accion accion = tiras_.Paso(firma, offset_y, AltoTijera(), pitch);
@@ -801,11 +687,11 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   // The first frame with strips, in the log: each change of framing and every order without the window offset.
   void AnotarTira(uint32_t initiator, bool es_copia, int32_t offset_y, uint32_t pitch) {
     if (tiras_anotadas_) return;
-    const uint32_t br = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_BR);
-    const uint32_t tl = Register(rex::graphics::XE_GPU_REG_PA_SC_WINDOW_SCISSOR_TL);
-    const bool con_ventana = (Register(rex::graphics::XE_GPU_REG_PA_SU_SC_MODE_CNTL) >> 16) & 0x1;
-    const uint32_t info = Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO);
-    std::string l = fmt::format("{} prim {} ventana {} offset {} tijera {:08X}-{:08X} superficie {:08X}",
+    const uint32_t br = Register(Reg(xenos::Register::PA_SC_WINDOW_SCISSOR_BR));
+    const uint32_t tl = Register(Reg(xenos::Register::PA_SC_WINDOW_SCISSOR_TL));
+    const bool con_ventana = (Register(Reg(xenos::Register::PA_SU_SC_MODE_CNTL)) >> 16) & 0x1;
+    const uint32_t info = Register(Reg(xenos::Register::RB_SURFACE_INFO));
+    std::string l = std::format("{} prim {} ventana {} offset {} tijera {:08X}-{:08X} superficie {:08X}",
                                 es_copia ? "copia" : "dibujo", initiator & 0x3F, con_ventana, offset_y, tl, br, info);
     if (!tiras_lineas_.empty() && tiras_lineas_.back().first == l) {
       ++tiras_lineas_.back().second;
@@ -818,7 +704,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   void FinTiras() {
     if (!tiras_anotadas_ && tiras_vistas_) {
       tiras_anotadas_ = true;
-      for (const auto& [l, n] : tiras_lineas_) REXLOG_INFO("[tiras] x{} {}", n, l);
+      for (const auto& [l, n] : tiras_lineas_) REXGPU_INFO("[tiras] x{} {}", n, l);
     }
     tiras_lineas_.clear();
     const bool antes = tiras_.activo();
@@ -826,7 +712,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
     tiras_pitch_ = 0;
     if (tiras_.activo() != antes && tiras_avisos_ < 40) {
       ++tiras_avisos_;
-      REXLOG_INFO("[tiras] {}: {} tiras de {} filas, {} ordenes previas; {} saltadas y {} fallos en total",
+      REXGPU_INFO("[tiras] {}: {} tiras de {} filas, {} ordenes previas; {} saltadas y {} fallos en total",
                   tiras_.activo() ? "de una vez" : "como las manda el juego", tiras_.tiras(), tiras_.alto(),
                   tiras_.previos(), tiras_.saltados(), tiras_.fallos());
     }
@@ -855,7 +741,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         FinTiras();
         ++swaps_;
         counter_.fetch_add(1, std::memory_order_relaxed);
-        g_swaps.fetch_add(1, std::memory_order_relaxed);
+        NotifySwap();  // the SDK presents the frame and counts it
         // DIAG (why resueltas=0): to stderr so it survives a crash. Shows whether the game issues copy-mode
         // draws (resolves) at all, or draws without ever resolving. First swaps only.
         if (swaps_ <= 48 || (swaps_ % 300) == 0) {
@@ -872,7 +758,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         if (EnsureRenderer()) {
           const rex::x360::TexturaSwap swap = rex::x360::LeerTexturaSwap(registers_.data());
           AplicarRampa(swap.dword[1] & 0x3F);
-          destinos_->Presentar(presenter_.get(), swap, 1280, 720);
+          destinos_->Presentar(GetHostPresenter(), swap, 1280, 720);
         }
         break;
       case xenos::PM4_INDIRECT_BUFFER:
@@ -882,7 +768,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t length = data.Read() & 0xFFFFF;
         if (depth < kMaxIndirectDepth) {
           Reader indirect;
-          indirect.base = memory_->TranslatePhysical(address);
+          indirect.base = memory_.TranslatePhysical(address);
           indirect.end = length;
           while (indirect.Pending() && Packet(indirect, depth + 1)) {
           }
@@ -897,7 +783,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t mask = data.Read();
         const auto limit = Clock::now() + kWaitRegMemMax;
         for (;;) {
-          if (!(info & 0x10) && poll == rex::graphics::XE_GPU_REG_COHER_STATUS_HOST &&
+          if (!(info & 0x10) && poll == Reg(xenos::Register::COHER_STATUS_HOST) &&
               (Register(poll) & UINT32_C(0x80000000))) {
             registers_[poll] = 0;  // MakeCoherent: there is no GPU cache to flush
           }
@@ -907,12 +793,12 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           }
           if (Clock::now() >= limit || !active_.load(std::memory_order_acquire)) {
             if (waits_cut_short_++ == 0) {
-              REXLOG_WARN("[gpu] WAIT_REG_MEM not met ({} {:08X} ref {:08X} mask {:08X}), going on",
+              REXGPU_WARN("[gpu] WAIT_REG_MEM not met ({} {:08X} ref {:08X} mask {:08X}), going on",
                           (info & 0x10) ? "memory" : "register", poll, reference, mask);
             }
             break;
           }
-          rex::thread::Sleep(std::chrono::microseconds(100));
+          rex::platform::SleepFor(std::chrono::microseconds(100));
         }
         break;
       }
@@ -924,7 +810,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         uint32_t value = Register(info & 0x1FFF);
         value &= ((info >> 31) & 0x1) ? Register(and_value & 0x1FFF) : and_value;
         value |= ((info >> 30) & 0x1) ? Register(or_value & 0x1FFF) : or_value;
-        WriteRegister(info & 0x1FFF, value);
+        EscribirRegistro(info & 0x1FFF, value);
         break;
       }
       case xenos::PM4_REG_TO_MEM: {
@@ -956,21 +842,21 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           if (info & 0x100) {
             WriteMemory(target, value_to_write);
           } else {
-            WriteRegister(target, value_to_write);
+            EscribirRegistro(target, value_to_write);
           }
         }
         break;
       }
       case xenos::PM4_EVENT_WRITE:
         if (count < 1) break;
-        WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, data.Read() & 0x3F);
+        EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), data.Read() & 0x3F);
         break;
       case xenos::PM4_EVENT_WRITE_SHD: {
         if (count < 3) break;
         const uint32_t initiator = data.Read();
         const uint32_t address = data.Read();
         const uint32_t value = data.Read();
-        WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, initiator & 0x3F);
+        EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), initiator & 0x3F);
         WriteMemory(address, ((initiator >> 31) & 0x1) ? counter_.load(std::memory_order_relaxed) : value);
         break;
       }
@@ -978,10 +864,10 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         if (count < 2) break;
         const uint32_t initiator = data.Read();
         const uint32_t address = data.Read();
-        WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, initiator & 0x3F);
+        EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), initiator & 0x3F);
         // Screen extent of the previous draw: the maximum, as the SDK does.
         const uint16_t extent[] = {0, kMaxExtent, 0, kMaxExtent, 0, 1};
-        uint8_t* target = memory_->TranslatePhysical(address & ~uint32_t(0x3));
+        uint8_t* target = memory_.TranslatePhysical(address & ~uint32_t(0x3));
         for (size_t i = 0; i < std::size(extent); ++i) {
           rex::memory::store_and_swap<uint16_t>(target + i * 2, extent[i]);
         }
@@ -989,8 +875,8 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
       }
       case xenos::PM4_EVENT_WRITE_ZPD: {
         if (count < 1) break;
-        WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, data.Read() & 0x3F);
-        OcclusionQuery(Register(rex::graphics::XE_GPU_REG_RB_SAMPLE_COUNT_ADDR));
+        EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), data.Read() & 0x3F);
+        OcclusionQuery(Register(Reg(xenos::Register::RB_SAMPLE_COUNT_ADDR)));
         break;
       }
       case xenos::PM4_SET_CONSTANT: {
@@ -1018,7 +904,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t n = data.Read() & 0xFFF;
         const uint32_t base = ConstantBase(type_index);
         if (base != UINT32_MAX) {
-          const uint8_t* source = memory_->TranslatePhysical(address);
+          const uint8_t* source = memory_.TranslatePhysical(address);
           const uint32_t index = base + (type_index & 0x7FF);
           EscribirConstantes(index, n, [&](uint32_t i) {
             return rex::memory::load_and_swap<uint32_t>(source + size_t(i) * 4);
@@ -1032,11 +918,11 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         const uint32_t word = data.Read();
         const uint32_t id = word & 0x3F;
         if (!(word & 0x100)) {
-          WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, xenos::VIZQUERY_START);
+          EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), xenos::VIZQUERY_START);
         } else {
-          WriteRegister(rex::graphics::XE_GPU_REG_VGT_EVENT_INITIATOR, xenos::VIZQUERY_END);
-          const uint32_t reg = id < 32 ? uint32_t(rex::graphics::XE_GPU_REG_PA_SC_VIZ_QUERY_STATUS_0)
-                                       : uint32_t(rex::graphics::XE_GPU_REG_PA_SC_VIZ_QUERY_STATUS_1);
+          EscribirRegistro(Reg(xenos::Register::VGT_EVENT_INITIATOR), xenos::VIZQUERY_END);
+          const uint32_t reg = id < 32 ? uint32_t(Reg(xenos::Register::PA_SC_VIZ_QUERY_STATUS_0))
+                                       : uint32_t(Reg(xenos::Register::PA_SC_VIZ_QUERY_STATUS_1));
           registers_[reg] |= UINT32_C(1) << (id < 32 ? id : id - 32);
         }
         break;
@@ -1078,11 +964,11 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         if (count < skip + 1) break;
         if (skip) data.Read();
         const uint32_t initiator = data.Read();
-        WriteRegister(rex::graphics::XE_GPU_REG_VGT_DRAW_INITIATOR, initiator);
+        EscribirRegistro(Reg(xenos::Register::VGT_DRAW_INITIATOR), initiator);
         if (((initiator >> 6) & 0x3) == uint32_t(xenos::SourceSelect::kDMA)) {
           if (count < skip + 3) break;
-          WriteRegister(rex::graphics::XE_GPU_REG_VGT_DMA_BASE, data.Read());
-          WriteRegister(rex::graphics::XE_GPU_REG_VGT_DMA_SIZE, data.Read());
+          EscribirRegistro(Reg(xenos::Register::VGT_DMA_BASE), data.Read());
+          EscribirRegistro(Reg(xenos::Register::VGT_DMA_SIZE), data.Read());
         }
         if (!EnsureRenderer()) break;
         const bool es_copia = rex::x360::EsCopia(registers_.data());
@@ -1100,23 +986,23 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           destinos_->Copiar(copia);
           break;
         }
-        static const bool dibujar = REXCVAR_GET(halo3_dibujar_geometria);
+        static const bool dibujar = halo3::GetSettings().dibujar_geometria.Get();
         if (!dibujar) {
           ++sin_shaders_;  // not drawn (halo3_dibujar_geometria = false): copies and the swap still go through
           break;
         }
         // In depth-only mode (5) the vertex shader is enough.
-        const bool solo_profundidad = (Register(rex::graphics::XE_GPU_REG_RB_MODECONTROL) & 0x7) == 5;
+        const bool solo_profundidad = (Register(Reg(xenos::Register::RB_MODECONTROL)) & 0x7) == 5;
         // The pair: from the library when both shaders are in it, otherwise both translated for the interpolator
         // count the vertex shader exports (SQ_PROGRAM_CNTL's vs_export_count + 1): only those are declared, so the
         // vertex shader computes and carries no more than the pixel shader reads. Worked out again only when a
         // shader or the count changes.
-        const uint32_t programa = Register(rex::graphics::XE_GPU_REG_SQ_PROGRAM_CNTL);
+        const uint32_t programa = Register(Reg(xenos::Register::SQ_PROGRAM_CNTL));
         const uint32_t interpoladores = std::min(16u, ((programa >> 20) & 0xF) + 1);
         // The pixel shader register that gets the pixel's screen position (SQ_PROGRAM_CNTL.param_gen,
         // SQ_CONTEXT_MISC.param_gen_pos, as Xenia's GetInterpolatorInputMask): Halo 3's lighting, fog and post passes
         // read their screen-space textures by it. Without it they all read one texel: flat grey, black or white.
-        const uint32_t posicion = (Register(rex::graphics::XE_GPU_REG_SQ_CONTEXT_MISC) >> 8) & 0xFF;
+        const uint32_t posicion = (Register(Reg(xenos::Register::SQ_CONTEXT_MISC)) >> 8) & 0xFF;
         const uint32_t posicion_pixel = ((programa >> 18) & 0x1) && posicion < 16 ? posicion : 0xFFu;
         if (par_.generacion_vs != generacion_vs_ || par_.generacion_ps != generacion_ps_ ||
             par_.interpoladores != interpoladores || par_.solo_profundidad != solo_profundidad ||
@@ -1146,14 +1032,14 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
           // The motion blur's pixel shader, by its microcode's hash: it draws over the scene it reads, so without it the
           // scene stays as it was.
           constexpr uint64_t kDesenfoqueMovimiento = 0x4003ED81D05F7A79ull;
-          if (peticion.ps && peticion.ps->huella == kDesenfoqueMovimiento && !REXCVAR_GET(halo3_motion_blur)) {
+          if (peticion.ps && peticion.ps->huella == kDesenfoqueMovimiento && !halo3::GetSettings().motion_blur.Get()) {
             break;
           }
           peticion.franja_pase =
-              ampliar && (Register(rex::graphics::XE_GPU_REG_RB_SURFACE_INFO) & 0x3FFF) == tiras_pitch_;
+              ampliar && (Register(Reg(xenos::Register::RB_SURFACE_INFO)) & 0x3FFF) == tiras_pitch_;
           // Only what is drawn on the strips' own surface and scissor (shadow maps in between keep theirs).
           if (ampliar && EnTira()) {
-            const bool con_ventana = (Register(rex::graphics::XE_GPU_REG_PA_SU_SC_MODE_CNTL) >> 16) & 0x1;
+            const bool con_ventana = (Register(Reg(xenos::Register::PA_SU_SC_MODE_CNTL)) >> 16) & 0x1;
             if (con_ventana) {
               peticion.franja = tiras_.alto();
               peticion.franja_total = tiras_.alto() * tiras_.tiras();
@@ -1182,7 +1068,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
         if (count < 2) break;
         const uint32_t address_type = data.Read();
         const uint32_t size = data.Read() & 0xFFFF;
-        const uint8_t* source = memory_->TranslatePhysical(address_type & ~uint32_t(0x3));
+        const uint8_t* source = memory_.TranslatePhysical(address_type & ~uint32_t(0x3));
         std::vector<uint32_t>& microcode = (address_type & 0x3) == 0 ? vs_microcodigo_ : ps_microcodigo_;
         microcode.resize(size);
         for (uint32_t i = 0; i < size; ++i) {
@@ -1218,7 +1104,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
       return;
     }
     const uint32_t kQueryFinished = rex::byte_swap(0xFFFFFEEDu);  // written big-endian, the struct is LE
-    auto* counts = memory_->TranslatePhysical<xenos::xe_gpu_depth_sample_counts*>(address);
+    auto* counts = memory_.TranslatePhysical<xenos::DepthSampleCounts*>(address);
     const bool end_via_z_pass = counts->ZPass_A == kQueryFinished || counts->ZPass_B == kQueryFinished;
     const bool end_via_z_fail = counts->ZFail_A == kQueryFinished || counts->ZFail_B == kQueryFinished;
     std::memset(counts, 0, sizeof(*counts));
@@ -1226,19 +1112,14 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
       counts->ZPass_A = kFakeSampleCount;
       counts->Total_A = kFakeSampleCount;
       if (++consultas_oclusion_ == 1 || consultas_oclusion_ % 10000 == 0) {
-        REXLOG_INFO("[gpu] occlusion queries answered as visible: {}", consultas_oclusion_);
+        REXGPU_INFO("[gpu] occlusion queries answered as visible: {}", consultas_oclusion_);
       }
     }
   }
 
-  rex::ui::WindowedAppContext* app_context_ = nullptr;
-  std::unique_ptr<rex::ui::GraphicsProvider> provider_;
-  std::unique_ptr<rex::ui::Presenter> presenter_;
   std::unique_ptr<rex::x360::DestinosNativos> destinos_;  // the universal deko renderer backend
-  rex::runtime::FunctionDispatcher* dispatcher_ = nullptr;
-  rex::system::KernelState* kernel_state_ = nullptr;
-  rex::memory::Memory* memory_ = nullptr;
-  bool mmio_registered_ = false;
+  rex::IGuestInterrupts* interrupts_ = nullptr;
+  rex::x360::GuestPhysical memory_;
   std::atomic<bool> active_{false};
 
   std::vector<uint32_t> registers_;
@@ -1264,7 +1145,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   uint64_t dibujados_ = 0, sin_shaders_ = 0, consultas_oclusion_ = 0;
 
   void Identify(uint32_t type) {
-    static const bool dibujar = REXCVAR_GET(halo3_dibujar_geometria);
+    static const bool dibujar = halo3::GetSettings().dibujar_geometria.Get();
     if (type > 1 || !dibujar || !shaders_.activo()) {
       return;
     }
@@ -1279,8 +1160,6 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   uint64_t bin_mask_ = ~uint64_t(0);
   uint64_t bin_select_ = ~uint64_t(0);
 
-  std::atomic<uint32_t> callback_{0};
-  std::atomic<uint32_t> callback_data_{0};
   std::atomic<uint32_t> ring_base_{0};
   std::atomic<uint32_t> ring_words_{0};
   std::atomic<uint32_t> ring_generation_{0};
@@ -1290,8 +1169,7 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   std::atomic<uint64_t> vblanks_{0};
   std::mutex ring_mutex_;
   std::condition_variable ring_cv_;
-  rex::system::object_ref<rex::system::XHostThread> ring_thread_;
-  rex::system::object_ref<rex::system::XHostThread> vblank_thread_;
+  rex::ScopeGuard ring_thread_, vblank_thread_;
 
   // Only the ring thread touches these.
   Tiras tiras_;
@@ -1311,10 +1189,30 @@ class RingGraphicsSystem final : public rex::system::IGraphicsSystem {
   Clock::time_point last_report_;
 };
 
+std::unique_ptr<rex::IDriver> CreateDriver() { return std::make_unique<Halo3GraphicsDriver>(); }
+
+constexpr std::array<rex::DriverRegistration, 1> kDrivers = {
+    rex::DriverRegistration{rex::DriverType::kGraphics, "halo3", rex::GraphicsFamily::kXenos, &CreateDriver}};
+
 }  // namespace
 
-std::unique_ptr<rex::system::IGraphicsSystem> CreateGraphicsSystem() {
-  return std::make_unique<RingGraphicsSystem>();
-}
+// Found by its name: rexgpu-<family>-<gpu.driver>.
+class Halo3GraphicsModule final : public rex::Module, public rex::IDriverModule {
+ public:
+  REX_MODULE_NAME("rexgpu-xenos-halo3")
+  REX_SERVES(::rex::IDriverModule)
+  REX_NEEDS(rex::gpu::IGraphicsSystem)
+
+  [[nodiscard]] rex::Result<void> Connect(rex::IInterfaceFactory& factory) override {
+    if (auto* graphics = factory.Get<rex::gpu::IGraphicsSystem>()) {
+      rex::gpu::XenosGraphicsDriverBase::SetGraphicsSettings(&graphics->GetSettings());
+    }
+    return rex::Ok();
+  }
+  void Disconnect() override { rex::gpu::XenosGraphicsDriverBase::SetGraphicsSettings(nullptr); }
+  std::span<const rex::DriverRegistration> GetDrivers() const override { return kDrivers; }
+};
 
 }  // namespace halo3::gpu
+
+REX_DECLARE_MODULE(halo3::gpu::Halo3GraphicsModule)
