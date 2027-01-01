@@ -96,6 +96,8 @@ This repository used to hold Need for Speed: Most Wanted as well. That code is i
 
 ## Help is welcome
 
+I could use some help squeezing out the last performance gains!
+
 Please feel free to support the project: try it, and send [issues](https://github.com/nx-mod/halo3-nx/issues) and
 [pull requests](https://github.com/nx-mod/halo3-nx/pulls), big or small. For a fault, say where in the game it happens and at
 what clocks, and attach a screenshot and the newest file of `logs/`. [TODO.md](TODO.md) has plenty to pick from, and a star
