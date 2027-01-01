@@ -23,6 +23,8 @@
 
 #include <switch.h>
 
+#include <rex/platform/switch_console.h>
+
 #include "halo3_update_roots.h"
 #endif
 
@@ -253,14 +255,12 @@ std::string LatestTag() {
 class Screen {
  public:
   Screen() {
-    consoleInit(nullptr);
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad_);
     appletSetAutoSleepDisabled(true);
   }
   ~Screen() {
     appletSetAutoSleepDisabled(false);
-    consoleExit(nullptr);
   }
   void Print(const std::string& text) {
     std::fputs(text.c_str(), stdout);
@@ -284,6 +284,7 @@ class Screen {
   }
 
  private:
+  rex::platform::SwitchConsole console_;
   PadState pad_{};
 };
 
@@ -380,16 +381,30 @@ bool Online() {
   return online;
 }
 
-void AskAndInstall(const std::filesystem::path& program) {
+// A forwarder is a program of its own, which the console can start again. Under another game (R held while it starts) that
+// would start the other game.
+bool IsForwarder() {
+  u64 id = 0;
+  return R_SUCCEEDED(svcGetInfo(&id, InfoType_ProgramId, CUR_PROCESS_HANDLE, 0)) && id >> 56 != 0x01 &&
+         appletGetAppletType() == AppletType_Application;
+}
+
+// True if the new version is in place and the program should start again.
+bool AskAndInstall(const std::filesystem::path& program) {
   const std::string tag = LatestTag();
-  if (Compare(tag, HALO3_VERSION) <= 0) return;
+  if (Compare(tag, HALO3_VERSION) <= 0) return false;
   Screen screen;
   PrintNew(tag, screen);
   screen.Print("\n  Halo 3: version " + tag + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
-  if (!screen.Accepted()) return;
+  if (!screen.Accepted()) return false;
   const std::filesystem::path fresh = program.string() + ".new";
   std::string wrong = Download(tag, fresh, screen);
   if (wrong.empty() && !Install(fresh, program)) wrong = "The new version could not be put in place.";
+  if (wrong.empty() && IsForwarder()) {
+    screen.Print("\n\n  Updated. Starting the new version...\n");
+    svcSleepThread(1'500'000'000);
+    return true;
+  }
   if (wrong.empty()) {
     screen.Print("\n\n  Updated. The new version runs the next time you start the game.\n\n  A: go on\n");
   } else {
@@ -397,6 +412,7 @@ void AskAndInstall(const std::filesystem::path& program) {
     screen.Print("\n\n  " + wrong + " Nothing was changed.\n\n  A: go on\n");
   }
   screen.Accepted();
+  return false;
 }
 
 }  // namespace
@@ -408,11 +424,14 @@ void Offer(const std::filesystem::path& program, const std::filesystem::path& se
     if (!Wanted(std::string(std::istreambuf_iterator<char>(file), {}))) return;
   }
   if (!Online() || R_FAILED(socketInitializeDefault())) return;
+  bool restart = false;
   if (R_SUCCEEDED(sslInitialize(1))) {
-    AskAndInstall(program);
+    restart = AskAndInstall(program);
     sslExit();
   }
   socketExit();
+  // The console closes this program a moment after the call. If it refuses, the game goes on in the old version.
+  if (restart && R_SUCCEEDED(appletRestartProgram(nullptr, 0))) svcSleepThread(10'000'000'000);
 }
 
 #else

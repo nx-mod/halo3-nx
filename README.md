@@ -73,8 +73,8 @@ The Xbox 360 controller's, with its triggers on **ZL** and **ZR**, its bumpers o
 ### Settings and updates
 
 `halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the game
-asks at the start whether to install a newer version and lists what is new; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
-touched.
+offers newer versions at the start, with what is new in them, and starts again after installing one; `auto_update = false`
+turns that off. Your saves, in `halo3/`, are not touched.
 
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
