@@ -49,7 +49,8 @@ You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an
    ```
 
 2. Start `halo3.nro` with the full memory of a game: hold **R** while you start any installed game, and open it from the
-   homebrew menu that appears. From the album it does not have enough memory. A forwarder on the home menu works too.
+   homebrew menu that appears. From the album it does not have enough memory. The easiest way is a
+   **forwarder**, an icon on the home menu that opens `halo3.nro`: no holding **R**, and the game restarts itself after an update.
 3. The first start copies the game out of the `.iso` into `game/`. It takes a while; the screen shows how far it is, and it
    goes on where it was if you stop it. Afterwards you can delete the `.iso`.
 
@@ -72,9 +73,10 @@ The Xbox 360 controller's, with its triggers on **ZL** and **ZR**, its bumpers o
 
 ### Settings and updates
 
-`halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the game
-offers newer versions at the start, with what is new in them, and starts again after installing one; `auto_update = false`
-turns that off. Your saves, in `halo3/`, are not touched.
+`halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
+game offers newer versions at the start, with what is new in them. After installing one it restarts itself from a
+forwarder; otherwise open it again yourself; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
+touched.
 
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
