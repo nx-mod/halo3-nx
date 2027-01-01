@@ -33,7 +33,8 @@ set(HALO3_SOURCES
     src/halo3_captura.cpp  # PNG captures for testing
     src/halo3_hooks.cpp
     src/halo3_mixer.cpp
-    src/halo3_first_run.cpp  # halo3.toml and icon.jpg, made once
+    src/halo3_config.cpp  # adds the settings a player's halo3.toml lacks
+    src/halo3_first_run.cpp  # halo3.toml and icon.jpg
     src/halo3_update.cpp  # offers the newest release at the start
 )
 

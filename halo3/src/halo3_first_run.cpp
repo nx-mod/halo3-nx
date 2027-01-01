@@ -1,5 +1,6 @@
 #include "halo3_first_run.h"
 
+#include "halo3_config.h"
 #include "halo3_toml.h"  // halo3.toml as a string (CMakeLists.txt)
 
 #include <algorithm>
@@ -7,6 +8,8 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -34,10 +37,47 @@ namespace {
 
 }  // namespace
 
-void EscribirAjustes(const std::filesystem::path& ruta) {
+void EscribirAjustes(const std::filesystem::path& ruta, const rex::SettingsRegistry& ajustes) {
+  if (ruta.empty()) {
+    return;
+  }
+  // The new file is complete before the old one goes, so one of the two is always there.
+  std::filesystem::path nueva = ruta;
+  nueva += ".new";
   std::error_code ec;
-  if (!ruta.empty() && !std::filesystem::exists(ruta, ec) && !ec) {
-    Escribir(ruta, kHalo3Toml, sizeof(kHalo3Toml) - 1);
+  if (!std::filesystem::exists(ruta, ec)) {
+    if (ec) {
+      return;
+    }
+    std::filesystem::rename(nueva, ruta, ec);  // the console was switched off between the two
+    if (ec) {
+      Escribir(ruta, kHalo3Toml, sizeof(kHalo3Toml) - 1);
+      return;
+    }
+  }
+  std::ifstream f(ruta, std::ios::binary);
+  const std::string actual(std::istreambuf_iterator<char>(f), {});
+  if (!f.is_open() || f.bad()) {
+    return;
+  }
+  f.close();
+  const std::string completa = config::AddMissing(actual, kHalo3Toml, [&](std::string_view nombre) {
+    if (ajustes.IsAlias(nombre)) {
+      if (const auto ajuste = ajustes.Find(nombre)) {
+        return std::string((*ajuste)->GetName());
+      }
+    }
+    return std::string(nombre);
+  });
+  if (completa.empty()) {
+    return;
+  }
+  if (!Escribir(nueva, completa.data(), completa.size())) {
+    std::filesystem::remove(nueva, ec);
+    return;
+  }
+  if (std::filesystem::remove(ruta, ec)) {  // the Switch does not rename over a file
+    std::filesystem::rename(nueva, ruta, ec);
   }
 }
 

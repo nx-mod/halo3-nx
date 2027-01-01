@@ -19,6 +19,7 @@ original runs at 30 frames/s; measured in the first level on 2026-12-31:
 | Graphics clock | Levels | Main menu |
 | --- | --- | --- |
 | 307 MHz (the Switch's own, handheld) | 10 to 21 frames/s | not measured |
+| 460 MHz (set by hand) | not measured | 24 to 30 frames/s |
 | 768 MHz (the Switch's own when docked; set by hand here) | 15 to 29 frames/s | 30 frames/s |
 
 **To see the frame rate, press L + R + Up in the game**; the same buttons hide it. To have it on from the start, set

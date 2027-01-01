@@ -47,8 +47,6 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
 18. **The updater** (`halo3/src/halo3_update.cpp`): its first update from one release to the next.
-    It leaves `halo3.toml` alone: settings new in a version work with their defaults, but are not added to an older file. To add
-    them with their explanations, keeping the player's values.
 19. **Networking** for system link.
 
 ## Code
