@@ -3,8 +3,10 @@
 1. **Frame rate in levels and the main menu.** To measure on the console: the faster CPU run of memory-exporting shaders
    (1.6 to 1.9 times on a phone; it took up to 21 ms a frame) and the vertices read by the GPU's vertex fetch. Earlier findings:
    [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) (CPU) and [halo3/RENDERER.md](halo3/RENDERER.md) (GPU).
-   To measure too: Guilma's optimizer and cheaper draws. Next on the ring thread, from that fork: looking up and rechecking
-   each draw's vertex ranges (3.5 to 5 us a draw, 6 to 8 ms a frame).
+   Run of 2026-12-31: at 307 MHz the GPU is the limit (64 to 75 ms in the heaviest scenes; 26 of the 55 ms of one frame went to
+   three shaders, two of them drawing the same 131 objects, 416,000 vertices, in two passes). At 768 MHz it needs 25 to 39 ms
+   and the CPU is the limit: memory-exporting shaders take 12 to 26 ms a frame. Next on the ring thread: looking up and
+   rechecking each draw's vertex ranges (3.5 to 5 us a draw, 6 to 8 ms a frame, measured in Guilma's fork).
 2. **Structured loops in vertex shaders** (`halo3.bucles_estructurados_etapas`, now on): the GPU fault is fixed in uam
    (patch 27), not yet run on the console.
 3. **Memory export on the CPU**: bullets and muzzle flash were missing (10). The largest particle programs were never run
@@ -28,5 +30,5 @@
     mip 1 keep their full size, a 16_16_FLOAT ripple map reused as 8_8_8_8 (water).
 14. **Textures replaced in place** are noticed up to 16 frames late (`intervalo`, sdk `texturas.cpp`), and up to 8 times
     that when the sampled check misses the change, as nfsmw-nx found with its maps.
-15. **Streaked rocks, red faces, too-green plants**: whole 4x8-pixel blocks were wrong. uam read a comparison's result 6 clocks
-    after it instead of 13 when an empty block came between (patch 29). To check on the console.
+15. **Streaked rocks, red faces, too-green plants**: whole 4x8-pixel blocks were wrong (uam patch 29). Rocks and plants look right
+    in the screenshots of 2026-12-31; faces still to check.

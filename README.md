@@ -9,9 +9,19 @@ deko3d renderer.
 
 ## Status
 
-In progress: not yet comfortable to play. The menu, cutscenes and levels are drawn, with sound, but levels and the main
-menu run well below the Xbox 360's 30 frames/s, and some effects are missing or wrong (bullets, muzzle flash, some water).
-Open work is in [TODO.md](TODO.md).
+In progress. The menu, cutscenes and levels are drawn, with sound, at the Xbox 360's own resolution (1152x640). The
+original runs at 30 frames/s; measured in the first level on 2026-12-31:
+
+| Graphics clock | Levels | Main menu |
+| --- | --- | --- |
+| 307 MHz (the Switch's own, handheld) | 10 to 21 frames/s | not measured |
+| 768 MHz (the Switch's own when docked; set by hand here) | 15 to 29 frames/s | 30 frames/s |
+
+The game never changes the console's clocks. Some effects are still missing or wrong. Open work is in [TODO.md](TODO.md).
+
+![The main menu](docs/images/menu.jpg)
+
+![A waterfall in the first level](docs/images/waterfall.jpg)
 
 ## Layout
 
