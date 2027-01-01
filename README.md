@@ -1,7 +1,8 @@
 # halo3-nx
 
 > **Looking for Need for Speed: Most Wanted?** It is in the
-> [v0.1.0 release](https://github.com/nx-mod/halo3-nx/releases/tag/v0.1.0).
+> [v0.1.0 release](https://github.com/nx-mod/halo3-nx/releases/tag/v0.1.0), built from the source at
+> [`6e13d03`](https://github.com/nx-mod/halo3-nx/tree/6e13d030eeb21eb6210b4aa3dce02dccbadfa0d2).
 
 Halo 3 (Xbox 360) running natively on the Nintendo Switch. It is not an emulator: the game's PowerPC code is
 statically recompiled to C++ with [ReXGlue](https://github.com/rexglue/rexglue-sdk), and frames are drawn by a native
