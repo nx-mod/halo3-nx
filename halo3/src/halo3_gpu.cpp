@@ -9,12 +9,15 @@
 //        room is left);
 //     3. interrupts: vblank, and PM4_INTERRUPT packets (the GPU reached that point of the ring);
 //     4. GPU writes to memory (MEM_WRITE, COND_WRITE, REG_TO_MEM, EVENT_WRITE_*, scratch registers), as in
-//        the SDK's gpu/xenos/command_processor.cpp. Occlusion queries report 1000 samples, like the SDK.
+//        the SDK's gpu/xenos/command_processor.cpp. Occlusion queries report the samples the GPU counted.
 //   Draws, copies and Swaps go to the SDK's deko3d renderer (rex/x360/deko).
 //
 // Presentation: the SDK's Xenos driver base owns the window, the presenter (rex/ui/deko3d/presentador.h) and the
 // overlay. The renderer refreshes the presenter's guest output at each Swap.
 
+#include "halo3_contadores.h"
+#include "halo3_copias.h"
+#include "halo3_ritmo.h"
 #include "halo3_settings.h"
 #include "halo3_shaders.h"
 #include "halo3_traductor.h"
@@ -34,6 +37,7 @@
 #include <mutex>
 #include <vector>
 
+#include <rex/diario.h>
 #include <rex/driver_module.h>
 #include <rex/driver_registration.h>
 #include <rex/gpu/graphics_system.h>
@@ -49,6 +53,7 @@
 #include <rex/x360/decodificador.h>
 #include <rex/x360/deko/destinos.h>
 #include <rex/x360/guest_physical.h>
+#include <rex/x360/render_hooks.h>
 
 #include "gpu/xenos/command_processor.h"
 #include "gpu/xenos/xenos_graphics_driver_base.h"
@@ -56,6 +61,9 @@
 extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
 
 namespace halo3::gpu {
+
+std::atomic<uint64_t> g_swaps{0};
+std::atomic<uint64_t> g_draws{0};
 
 namespace {
 
@@ -99,6 +107,10 @@ struct Reader {
     return value;
   }
   void Skip(uint32_t words) { pos = mask ? ((pos + words) & mask) : (pos + words); }
+  // The next `words` words in one piece, or nullptr if they wrap around the end of the ring.
+  const uint8_t* Contiguas(uint32_t words) const {
+    return !mask || uint64_t(pos) + words <= uint64_t(mask) + 1 ? base + size_t(pos) * 4 : nullptr;
+  }
 };
 
 bool Compare(uint32_t info, uint32_t value, uint32_t reference) {
@@ -272,10 +284,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
     if (index >= 0x4000 && index < 0x4800) {
       const bool vs = index < 0x4400;
       ++(vs ? generacion_constantes_vs_ : generacion_constantes_ps_);
-      uint32_t* s = sucio_constantes_ + (vs ? 0 : 2);
-      const uint32_t reg = (index - (vs ? 0x4000 : 0x4400)) >> 2;
-      s[0] = std::min(s[0], reg);
-      s[1] = std::max(s[1], reg + 1);
+      sucio_constantes_[(index - 0x4000) >> 8] |= uint64_t(1) << (((index - 0x4000) >> 2) & 63);
     } else if (index >= 0x4800 && index <= 0x48BF) {
       ++generacion_fetch_;
     } else if ((index >= 0x2080 && index <= 0x2082) || (index >= 0x210F && index <= 0x2114) ||
@@ -366,9 +375,11 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   // At each swap: the ramp for the front buffer's format, sent to the renderer when it or the choice changes.
   void AplicarRampa(uint32_t formato_frontal) {
     const bool pwl = formato_frontal == 7 || formato_frontal == 54;  // k_2_10_10_10 (+ _AS_16_16_16_16)
-    if (version_rampa_ == version_rampa_aplicada_ && pwl == rampa_pwl_aplicada_) {
+    const double brillo = halo3::GetSettings().brightness.Get();  // it can change in the in-game menu
+    if (version_rampa_ == version_rampa_aplicada_ && pwl == rampa_pwl_aplicada_ && brillo == brillo_aplicado_) {
       return;
     }
+    brillo_aplicado_ = brillo;
     version_rampa_aplicada_ = version_rampa_;
     rampa_pwl_aplicada_ = pwl;
     std::array<std::array<uint16_t, 3>, 256> tabla = rampa_256_;
@@ -402,7 +413,24 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   }
 
   void EscribirRegistro(uint32_t index, uint32_t value) {
+    // Written again as it was, which is most of the time (see below): said here, without a call.
+    if (index - 0x2000u < kRegisterCount - 0x2000u && registers_[index] == value) {
+      return;
+    }
+    EscribirRegistroNuevo(index, value);
+  }
+
+  [[gnu::noinline]] void EscribirRegistroNuevo(uint32_t index, uint32_t value) {
     if (index >= kRegisterCount) {
+      return;
+    }
+    // Everything a draw is set up with is from 0x2000 on, and most of it is written again as it was. What follows is for
+    // the registers below (the wait, the ramps, the scratch ones), which count even then.
+    if (index >= 0x2000) {
+      if (registers_[index] != value) {
+        Cambio(index, value);
+        registers_[index] = value;
+      }
       return;
     }
     if (index == Reg(xenos::Register::COHER_STATUS_HOST)) {
@@ -435,26 +463,47 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       }
       return;
     }
-    uint32_t cambios[2] = {0, 0}, desde[2] = {UINT32_MAX, UINT32_MAX}, hasta[2] = {0, 0};
+    bool cambios[2] = {};
     for (uint32_t i = 0; i < n; ++i) {
       const uint32_t r = index + i, v = valor(i);
       if (registers_[r] == v) {
         continue;
       }
       registers_[r] = v;
-      const uint32_t etapa = r < 0x4400 ? 0 : 1;
-      const uint32_t reg = (r - (etapa ? 0x4400 : 0x4000)) >> 2;
-      ++cambios[etapa];
-      desde[etapa] = std::min(desde[etapa], reg);
-      hasta[etapa] = std::max(hasta[etapa], reg + 1);
+      sucio_constantes_[(r - 0x4000) >> 8] |= uint64_t(1) << (((r - 0x4000) >> 2) & 63);
+      cambios[r < 0x4400 ? 0 : 1] = true;
+    }
+    generacion_constantes_vs_ += cambios[0];
+    generacion_constantes_ps_ += cambios[1];
+  }
+
+  // The same from big-endian words in one piece, four at a time: nearly all the runs come this way.
+  void EscribirConstantes(uint32_t index, uint32_t n, const uint8_t* origen) {
+    if (index < 0x4000 || uint64_t(index) + n > 0x4800) {
+      for (uint32_t i = 0; i < n; ++i) {
+        EscribirRegistro(index + i, halo3::LeerBE(origen + size_t(i) * 4));
+      }
+      return;
     }
     for (uint32_t etapa = 0; etapa < 2; ++etapa) {
-      if (cambios[etapa]) {
-        ++(etapa ? generacion_constantes_ps_ : generacion_constantes_vs_);
-        uint32_t* sucio = sucio_constantes_ + (etapa ? 2 : 0);
-        sucio[0] = std::min(sucio[0], desde[etapa]);
-        sucio[1] = std::max(sucio[1], hasta[etapa]);
+      const uint32_t base = etapa ? 0x4400 : 0x4000;
+      const uint32_t desde = std::max(index, base), hasta = std::min(index + n, base + 0x400);
+      if (desde >= hasta) {
+        continue;
       }
+      if (halo3::CopiarConstantes(registers_.data() + base, desde - base, origen + size_t(desde - index) * 4,
+                                  hasta - desde, sucio_constantes_ + etapa * 4)) {
+        ++(etapa ? generacion_constantes_ps_ : generacion_constantes_vs_);
+      }
+    }
+  }
+
+  // A run whose words are the rest of a packet.
+  void EscribirConstantes(uint32_t index, uint32_t n, Reader& data) {
+    if (const uint8_t* origen = data.Contiguas(n)) {
+      EscribirConstantes(index, n, origen);
+    } else {
+      EscribirConstantes(index, n, [&](uint32_t) { return data.Read(); });
     }
   }
 
@@ -518,20 +567,21 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
     const double hz = std::max(1.0, double(title_info_.video_mode.refresh_rate));
     const auto interval =
         std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(1.0 / hz));
-    auto next = Clock::now() + interval;
+    halo3::RitmoPantalla<Clock> ritmo(Clock::now(), interval);
     while (active_.load(std::memory_order_acquire)) {
-      const auto now = Clock::now();
-      // After a long pause (loading, a debugger) the missed vblanks are not replayed.
-      if (now - next > std::chrono::milliseconds(250)) {
-        next = now;
-      }
-      while (now >= next) {
+      for (int n = ritmo.Tocan(Clock::now(), pantalla_pedida_.exchange(false, std::memory_order_acq_rel)); n > 0; --n) {
         counter_.fetch_add(1, std::memory_order_relaxed);
         vblanks_.fetch_add(1, std::memory_order_relaxed);
         Interrupt(0, 2);
-        next += interval;
       }
-      rex::platform::SleepFor(std::chrono::milliseconds(1));
+      std::unique_lock<std::mutex> lock(pantalla_mutex_);
+      pantalla_cv_.wait_for(lock, std::chrono::milliseconds(1),
+                            [&] { return pantalla_pedida_.load(std::memory_order_acquire); });
+      // Asked for again while this refresh is already given: nothing to do until the next one is due.
+      if (ritmo.Dado()) {
+        lock.unlock();
+        rex::platform::SleepFor(std::chrono::milliseconds(1));
+      }
     }
   }
 
@@ -543,13 +593,15 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
     uint32_t read = 0;
     uint32_t generation = 0;
     while (active_.load(std::memory_order_acquire)) {
-      {
+      if (write_pointer_.load(std::memory_order_acquire) == read) {
+        const auto parado = Clock::now();
         std::unique_lock<std::mutex> lock(ring_mutex_);
         ring_cv_.wait_for(lock, std::chrono::milliseconds(4), [&] {
           return !active_.load(std::memory_order_acquire) ||
                  write_pointer_.load(std::memory_order_acquire) != read ||
                  ring_generation_.load(std::memory_order_acquire) != generation;
         });
+        rex::diario::EsperaJuego(uint64_t(std::chrono::nanoseconds(Clock::now() - parado).count()));
       }
       if (!active_.load(std::memory_order_acquire)) {
         break;
@@ -574,15 +626,22 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       reader.mask = words - 1;
       reader.pos = read;
       reader.end = written;
+      const uint32_t writeback = read_pointer_writeback_.load(std::memory_order_acquire);
+      uint8_t* const leido = writeback ? memory_.TranslatePhysical(writeback) : nullptr;
+      const uint32_t antes = read;
       while (reader.Pending()) {
         if (!Packet(reader, 0)) {
           break;  // partial packet: the rest comes with the next CP_RB_WPTR
         }
+        // Told as it goes, like the real GPU, not at the end: the game waits for room in the ring by this number, and a
+        // whole frame can be in one go.
+        read = reader.pos;
+        if (leido) {
+          rex::memory::store_and_swap<uint32_t>(leido, read);
+        }
       }
-      read = reader.pos;
-      const uint32_t writeback = read_pointer_writeback_.load(std::memory_order_acquire);
-      if (writeback) {
-        rex::memory::store_and_swap<uint32_t>(memory_.TranslatePhysical(writeback), read);
+      if (read == antes) {
+        rex::platform::SleepFor(std::chrono::microseconds(100));  // half a packet: the rest is on its way
       }
     }
   }
@@ -599,9 +658,34 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
                 seconds, swaps_ - reported_swaps_, double(swaps_ - reported_swaps_) / seconds,
                 draws_ - reported_draws_, packets_ - reported_packets_,
                 vblanks_.load(std::memory_order_relaxed), waits_cut_short_);
+    for (Espera& e : esperas_) {
+      if (e.veces > 1) {
+        REXGPU_INFO("[gpu] waits for {:08X}: {} in all, {:.1f} ms each lately", e.sitio, e.veces,
+                    e.ms / double(std::max<uint64_t>(1, e.veces - e.contadas)));
+        e.contadas = e.veces;
+        e.ms = 0;
+      }
+    }
     reported_swaps_ = swaps_;
     reported_draws_ = draws_;
     reported_packets_ = packets_;
+  }
+
+  // What the ring waits for (WAIT_REG_MEM), by kind: the first of each, and the totals with each report.
+  void AnotarEspera(uint32_t info, uint32_t sitio, uint32_t referencia, uint32_t mascara, double ms) {
+    for (Espera& e : esperas_) {
+      if (!e.veces || (e.sitio == sitio && e.info == info)) {
+        if (!e.veces) {
+          REXGPU_INFO("[gpu] the ring waits for {} {:08X} (info {:X}, value {:08X}, mask {:08X})",
+                      (info & 0x10) ? "memory" : "register", sitio, info, referencia, mascara);
+        }
+        e.info = info;
+        e.sitio = sitio;
+        ++e.veces;
+        e.ms += ms;
+        return;
+      }
+    }
   }
 
   // --- PM4 packets ------------------------------------------------------------
@@ -609,6 +693,9 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   // Consumes a whole packet, or leaves the position untouched if it is not complete yet.
   bool Packet(Reader& reader, int depth) {
     const uint32_t packet = reader.Peek();
+#if defined(__GNUC__)
+    __builtin_prefetch(reader.base + size_t(reader.pos) * 4 + 256);  // another core wrote it: some packets ahead
+#endif
     uint32_t count = 0;
     switch (packet >> 30) {
       case 0: count = packet ? ((packet >> 16) & 0x3FFF) + 1 : 0; break;
@@ -741,10 +828,14 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         FinTiras();
         ++swaps_;
         counter_.fetch_add(1, std::memory_order_relaxed);
+        g_swaps.fetch_add(1, std::memory_order_relaxed);
+        g_draws.store(draws_, std::memory_order_relaxed);
         NotifySwap();  // the SDK presents the frame and counts it
+        programas_.NuevoFotograma();
         // DIAG (why resueltas=0): to stderr so it survives a crash. Shows whether the game issues copy-mode
-        // draws (resolves) at all, or draws without ever resolving. First swaps only.
-        if (swaps_ <= 48 || (swaps_ % 300) == 0) {
+        // draws (resolves) at all, or draws without ever resolving. First swaps only: later, a write to the SD card
+        // from this thread is a hitch of 0.1 to 0.2 s.
+        if (swaps_ <= 8) {
           const halo3::EstadisticasShaders e = shaders_.Estadisticas();
           std::fprintf(stderr,
                        "[gpu] swap#%llu draws=%llu copias=%llu dibujados=%llu sin_shaders=%llu | shaders: %llu distintos, "
@@ -755,6 +846,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
                        (unsigned long long)e.aproximados, (unsigned long long)e.sin_identificar,
                        (unsigned long long)e.traducidos, (unsigned long long)e.fallidos);
         }
+        ultimo_swap_ = Clock::now();
         if (EnsureRenderer()) {
           const rex::x360::TexturaSwap swap = rex::x360::LeerTexturaSwap(registers_.data());
           AplicarRampa(swap.dword[1] & 0x3F);
@@ -781,7 +873,9 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         const uint32_t poll = data.Read();
         const uint32_t reference = data.Read();
         const uint32_t mask = data.Read();
-        const auto limit = Clock::now() + kWaitRegMemMax;
+        const auto empezo = Clock::now();
+        const auto limit = empezo + kWaitRegMemMax;
+        bool espero = false;
         for (;;) {
           if (!(info & 0x10) && poll == Reg(xenos::Register::COHER_STATUS_HOST) &&
               (Register(poll) & UINT32_C(0x80000000))) {
@@ -798,7 +892,21 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
             }
             break;
           }
+          // Late already: this refresh now, instead of when it is due.
+          if (Clock::now() - ultimo_swap_ >= kRefresco && halo3::GetSettings().no_esperar_pantalla.Get()) {
+            {
+              std::lock_guard<std::mutex> lock(pantalla_mutex_);
+              pantalla_pedida_.store(true, std::memory_order_release);
+            }
+            pantalla_cv_.notify_one();
+          }
+          espero = true;
           rex::platform::SleepFor(std::chrono::microseconds(100));
+        }
+        if (espero) {
+          const auto duro = Clock::now() - empezo;
+          rex::diario::EsperaPantalla(uint64_t(std::chrono::nanoseconds(duro).count()));
+          AnotarEspera(info, poll, reference, mask, std::chrono::duration<double, std::milli>(duro).count());
         }
         break;
       }
@@ -884,7 +992,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         const uint32_t type_index = data.Read();
         const uint32_t base = ConstantBase(type_index);
         if (base != UINT32_MAX) {
-          EscribirConstantes(base + (type_index & 0x7FF), count - 1, [&](uint32_t) { return data.Read(); });
+          EscribirConstantes(base + (type_index & 0x7FF), count - 1, data);
         }
         break;
       }
@@ -893,7 +1001,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         // First word: the register index; the rest is written consecutively.
         if (count < 1) break;
         const uint32_t index = data.Read() & 0xFFFF;
-        EscribirConstantes(index, count - 1, [&](uint32_t) { return data.Read(); });
+        EscribirConstantes(index, count - 1, data);
         break;
       }
       case xenos::PM4_LOAD_ALU_CONSTANT: {
@@ -905,10 +1013,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         const uint32_t base = ConstantBase(type_index);
         if (base != UINT32_MAX) {
           const uint8_t* source = memory_.TranslatePhysical(address);
-          const uint32_t index = base + (type_index & 0x7FF);
-          EscribirConstantes(index, n, [&](uint32_t i) {
-            return rex::memory::load_and_swap<uint32_t>(source + size_t(i) * 4);
-          });
+          EscribirConstantes(base + (type_index & 0x7FF), n, source);
         }
         break;
       }
@@ -1012,9 +1117,9 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
             par_.vs = vs_actual_;
             par_.ps = solo_profundidad ? nullptr : ps_actual_;
           } else if (shaders_.activo()) {
-            par_.vs = shaders_.Traducida(true, vs_microcodigo_, interpoladores);
+            par_.vs = Traducida(true, interpoladores, 0xFF);
             par_.ps = solo_profundidad ? nullptr
-                                       : shaders_.Traducida(false, ps_microcodigo_, interpoladores, posicion_pixel);
+                                       : Traducida(false, interpoladores, posicion_pixel);
           }
         }
         if (par_.vs && (par_.ps || solo_profundidad)) {
@@ -1068,13 +1173,8 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         if (count < 2) break;
         const uint32_t address_type = data.Read();
         const uint32_t size = data.Read() & 0xFFFF;
-        const uint8_t* source = memory_.TranslatePhysical(address_type & ~uint32_t(0x3));
-        std::vector<uint32_t>& microcode = (address_type & 0x3) == 0 ? vs_microcodigo_ : ps_microcodigo_;
-        microcode.resize(size);
-        for (uint32_t i = 0; i < size; ++i) {
-          microcode[i] = rex::memory::load_and_swap<uint32_t>(source + size_t(i) * 4);
-        }
-        Identify(address_type & 0x3);
+        CargarPrograma(address_type & 0x3, memory_.TranslatePhysical(address_type & ~uint32_t(0x3)), size,
+                       (uint64_t(address_type) << 32) | size);
         break;
       }
       case xenos::PM4_IM_LOAD_IMMEDIATE: {
@@ -1083,12 +1183,15 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
         const uint32_t type = data.Read();
         const uint32_t size = data.Read() & 0xFFFF;
         if (size > count - 2) break;
-        std::vector<uint32_t>& microcode = (type & 0x3) == 0 ? vs_microcodigo_ : ps_microcodigo_;
-        microcode.resize(size);
-        for (uint32_t i = 0; i < size; ++i) {
-          microcode[i] = data.Read();
+        const uint8_t* source = data.Contiguas(size);
+        if (!source) {  // it goes round the end of the ring
+          suelto_.resize(size);
+          for (uint32_t i = 0; i < size; ++i) {
+            suelto_[i] = rex::byte_swap(data.Read());
+          }
+          source = reinterpret_cast<const uint8_t*>(suelto_.data());
         }
-        Identify(type & 0x3);
+        CargarPrograma(type & 0x3, source, size, 0);
         break;
       }
       default:
@@ -1098,7 +1201,8 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   }
 
   // EVENT_WRITE_ZPD, as the SDK's CommandProcessor::ExecutePacketType3_EVENT_WRITE_ZPD: D3D marks the
-  // structure with 0xFFFFFEED on Issue(END), and the counts are faked.
+  // structure with 0xFFFFFEED on Issue(END). The counts are the GPU's (TerminarOclusion): a few frames late, which
+  // does not show, as the game fades its lights itself. Without a count (switched off) the query says "visible".
   void OcclusionQuery(uint32_t address) {
     if (!address) {
       return;
@@ -1109,11 +1213,20 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
     const bool end_via_z_fail = counts->ZFail_A == kQueryFinished || counts->ZFail_B == kQueryFinished;
     std::memset(counts, 0, sizeof(*counts));
     if (end_via_z_pass || end_via_z_fail) {
-      counts->ZPass_A = kFakeSampleCount;
-      counts->Total_A = kFakeSampleCount;
+      uint64_t muestras = 0;
+      const bool contadas = destinos_ && destinos_->TerminarOclusion(address, muestras);
+      const uint32_t dice = contadas ? uint32_t(std::min<uint64_t>(muestras, INT32_MAX)) : uint32_t(kFakeSampleCount);
+      // Little-endian, as the whole structure.
+      counts->ZPass_A = dice;
+      counts->Total_A = dice;
       if (++consultas_oclusion_ == 1 || consultas_oclusion_ % 10000 == 0) {
-        REXGPU_INFO("[gpu] occlusion queries answered as visible: {}", consultas_oclusion_);
+        uint64_t v[5] = {};
+        if (destinos_) destinos_->EstadisticasOclusion(v);
+        REXGPU_INFO("[gpu] occlusion queries: {}, {} counted by the GPU ({} draws, {} without room), {} samples at most",
+                    consultas_oclusion_, v[2], v[0], v[1], v[4]);
       }
+    } else if (destinos_) {
+      destinos_->EmpezarOclusion(address);
     }
   }
 
@@ -1125,14 +1238,17 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   std::vector<uint32_t> registers_;
   // The shaders of the next draw: the microcode of the last IM_LOAD of each type and its library entry.
   halo3::ShadersHalo shaders_;
-  std::vector<uint32_t> vs_microcodigo_, ps_microcodigo_;
+  std::span<const uint32_t> vs_microcodigo_, ps_microcodigo_;  // of programas_, which keeps them
+  halo3::Programas programas_;
+  std::array<const halo3::Programa*, 2> programa_{};
+  std::vector<uint32_t> suelto_;
   const rex::x360::EntradaShader* vs_actual_ = nullptr;
   const rex::x360::EntradaShader* ps_actual_ = nullptr;
   uint64_t generacion_vs_ = 0, generacion_ps_ = 0;
   // Bumped by Cambio when a register of that kind really changes; the renderer redoes only what they cover.
   uint64_t generacion_constantes_vs_ = 1, generacion_constantes_ps_ = 1, generacion_fetch_ = 1, generacion_encuadre_ = 1;
   // Constant registers [desde, hasta) written since the last draw, VS (0, 1) and PS (2, 3); the renderer resets it.
-  uint32_t sucio_constantes_[4] = {256, 0, 256, 0};
+  uint64_t sucio_constantes_[8] = {};
   // The pair the last draw used, while its shaders and interpolator count stay the same.
   struct Par {
     uint64_t generacion_vs = ~uint64_t(0), generacion_ps = ~uint64_t(0);
@@ -1144,18 +1260,67 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   } par_;
   uint64_t dibujados_ = 0, sin_shaders_ = 0, consultas_oclusion_ = 0;
 
+  // The microcode's hash, once per shader load: looking it up and translating it both start from it.
+  bool identificado_[2] = {};
+
+  uint64_t HuellaDe(uint32_t type) const { return programa_[type] ? programa_[type]->huella : 0; }
+
+  // The game loads both shaders again for nearly every draw, a few hundred different ones. `lugar`: where in memory it is
+  // (its address and size; 0, inside the packet).
+  void CargarPrograma(uint32_t type, const uint8_t* source, uint32_t size, uint64_t lugar) {
+    const uint32_t etapa = type == 0 ? 0 : 1;  // any type but 0 lands in the pixel shader, as before
+    const halo3::Programa* const p = programas_.Buscar(etapa, source, size, lugar, [&](std::span<const uint32_t> mc) {
+      return halo3::ShadersHalo::Huella(type == 0, mc);
+    });
+    if (p == programa_[etapa] && Identificado(type)) {
+      return;
+    }
+    programa_[etapa] = p;
+    (etapa == 0 ? vs_microcodigo_ : ps_microcodigo_) = p->palabras;
+    Identify(type);
+  }
+
+  bool Identificado(uint32_t type) const { return type > 1 || identificado_[type]; }
+
+  // The shader tables' answers for the program loaded, kept with it.
+  const rex::x360::EntradaShader* Identificada(bool vertices) {
+    const halo3::Programa* p = programa_[vertices ? 0 : 1];
+    const std::span<const uint32_t> microcodigo = vertices ? vs_microcodigo_ : ps_microcodigo_;
+    if (!p) return shaders_.Identificar(vertices, microcodigo, 0);
+    if (!p->identificado) {
+      p->identificada = shaders_.Identificar(vertices, microcodigo, p->huella);
+      p->identificado = true;
+    }
+    return static_cast<const rex::x360::EntradaShader*>(p->identificada);
+  }
+  const rex::x360::EntradaShader* Traducida(bool vertices, uint32_t interpoladores, uint32_t posicion_pixel) {
+    const halo3::Programa* p = programa_[vertices ? 0 : 1];
+    const std::span<const uint32_t> microcodigo = vertices ? vs_microcodigo_ : ps_microcodigo_;
+    if (!p) return shaders_.Traducida(vertices, microcodigo, 0, interpoladores, posicion_pixel);
+    const uint32_t para = interpoladores << 8 | (posicion_pixel & 0xFF);
+    for (const halo3::Programa::Respuesta& r : p->traducidas) {
+      if (r.para == para) return static_cast<const rex::x360::EntradaShader*>(r.entrada);
+    }
+    const rex::x360::EntradaShader* e = shaders_.Traducida(vertices, microcodigo, p->huella, interpoladores, posicion_pixel);
+    p->traducidas[p->siguiente++ % std::size(p->traducidas)] = {para, e};
+    return e;
+  }
+
   void Identify(uint32_t type) {
+    // Any type but 0 lands in the pixel microcode (PM4_IM_LOAD): its hash is no longer the one kept.
+    identificado_[type == 0 ? 0 : 1] = false;
     static const bool dibujar = halo3::GetSettings().dibujar_geometria.Get();
     if (type > 1 || !dibujar || !shaders_.activo()) {
       return;
     }
     if (type == 0) {
-      vs_actual_ = shaders_.Identificar(true, vs_microcodigo_);
+      vs_actual_ = Identificada(true);
       ++generacion_vs_;
     } else {
-      ps_actual_ = shaders_.Identificar(false, ps_microcodigo_);
+      ps_actual_ = Identificada(false);
       ++generacion_ps_;
     }
+    identificado_[type] = true;
   }
   uint64_t bin_mask_ = ~uint64_t(0);
   uint64_t bin_select_ = ~uint64_t(0);
@@ -1169,6 +1334,9 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   std::atomic<uint64_t> vblanks_{0};
   std::mutex ring_mutex_;
   std::condition_variable ring_cv_;
+  std::mutex pantalla_mutex_;
+  std::condition_variable pantalla_cv_;
+  std::atomic<bool> pantalla_pedida_{false};  // the ring thread is late and waits for a refresh
   rex::ScopeGuard ring_thread_, vblank_thread_;
 
   // Only the ring thread touches these.
@@ -1176,6 +1344,14 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   uint32_t tiras_pitch_ = 0, tiras_avisos_ = 0;
   bool tiras_vistas_ = false, tiras_anotadas_ = false;
   std::vector<std::pair<std::string, uint32_t>> tiras_lineas_;
+  static constexpr auto kRefresco = std::chrono::microseconds(16667);
+  Clock::time_point ultimo_swap_{};
+  struct Espera {
+    uint32_t info = 0, sitio = 0;
+    uint64_t veces = 0, contadas = 0;
+    double ms = 0;
+  };
+  std::array<Espera, 8> esperas_{};
   uint64_t swaps_ = 0, draws_ = 0, packets_ = 0, waits_cut_short_ = 0, copias_ = 0;
   // The gamma ramps (AnotarRampa, AplicarRampa).
   std::array<std::array<uint16_t, 3>, 256> rampa_256_{};
@@ -1183,6 +1359,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   uint32_t componente_rampa_ = 0;
   uint64_t version_rampa_ = 0, version_rampa_aplicada_ = UINT64_MAX;
   bool rampa_pwl_aplicada_ = false;
+  double brillo_aplicado_ = 0.0;
   uint64_t escrituras_256_ = 0, escrituras_pwl_ = 0, rampa_por_mmio_ = 0;
   uint32_t rampas_avisadas_ = 0;
   uint64_t reported_swaps_ = 0, reported_draws_ = 0, reported_packets_ = 0;

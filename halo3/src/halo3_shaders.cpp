@@ -4,6 +4,7 @@
 
 #include <rex/logging/log_category.h>
 
+#include "halo3_settings.h"
 #include "halo3_shader_library.h"  // the library file format
 #include "halo3_traductor.h"
 
@@ -183,10 +184,14 @@ bool ShadersHalo::Cargar(const std::filesystem::path& archivo) {
   return true;
 }
 
-const EntradaShader* ShadersHalo::Identificar(bool vertices, std::span<const uint32_t> microcodigo) {
+uint64_t ShadersHalo::Huella(bool vertices, std::span<const uint32_t> microcodigo) {
+  return Clave(vertices, microcodigo);
+}
+
+const EntradaShader* ShadersHalo::Identificar(bool vertices, std::span<const uint32_t> microcodigo, uint64_t huella) {
   Datos& d = *datos_;
   ++d.estadisticas.cargas;
-  const uint64_t clave = Clave(vertices, microcodigo);
+  const uint64_t clave = huella;
   if (const auto it = d.cache.find(clave); it != d.cache.end()) return it->second;
   ++d.estadisticas.distintos;
 
@@ -226,7 +231,9 @@ const EntradaShader* ShadersHalo::Identificar(bool vertices, std::span<const uin
     if (!exacto) ++d.estadisticas.aproximados;
   } else {
     ++d.estadisticas.sin_identificar;
-    if (d.avisos++ < kMaxAvisos) {
+    // Only when asked: each is a write to the SD card from the drawing thread, a hitch.
+    static const bool volcar = halo3::GetSettings().volcar_shaders.Get();
+    if (volcar && d.avisos++ < kMaxAvisos) {
       // To stderr (it survives closing the game) and the microcode to logs/rex/, to compare with the library.
       std::fprintf(stderr, "[halo3] %s shader sin identificar: %zu palabras, huella %016llX, mejor parecido %zu y segundo %zu\n",
                    vertices ? "vertex" : "pixel", microcodigo.size(), static_cast<unsigned long long>(clave), mejor,
@@ -246,12 +253,12 @@ const EntradaShader* ShadersHalo::Identificar(bool vertices, std::span<const uin
   return elegido;
 }
 
-const EntradaShader* ShadersHalo::Traducida(bool vertices, std::span<const uint32_t> microcodigo,
+const EntradaShader* ShadersHalo::Traducida(bool vertices, std::span<const uint32_t> microcodigo, uint64_t huella,
                                            uint32_t interpoladores, uint32_t posicion_pixel) {
   Datos& d = *datos_;
   if (!d.traductor) return nullptr;
   const uint64_t clave =
-      Clave(vertices, microcodigo) ^ (uint64_t(interpoladores) << 56) ^ (uint64_t(posicion_pixel & 0xFF) << 48);
+      huella ^ (uint64_t(interpoladores) << 56) ^ (uint64_t(posicion_pixel & 0xFF) << 48);
   if (const auto it = d.cache_traducidas.find(clave); it != d.cache_traducidas.end()) return it->second;
   const EntradaShader* r = nullptr;
   EntradaShader& e = d.traducidas.emplace_back();

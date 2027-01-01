@@ -96,7 +96,8 @@ bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, u
   const std::string_view cuerpo = nucleo::Cuerpo(texto);
   // Diagnostic: the exporting shaders too large for the export code (nucleo::kPalabrasMaxExportacion), their microcode
   // to logs/rex once, to reproduce uam's trouble with them on the PC.
-  if (vertices && microcodigo.size() > nucleo::kPalabrasMaxExportacion) {
+  static const bool volcar_grandes = halo3::GetSettings().volcar_shaders.Get();
+  if (volcar_grandes && vertices && microcodigo.size() > nucleo::kPalabrasMaxExportacion) {
     const uint64_t huella = XXH3_64bits(microcodigo.data(), microcodigo.size_bytes());
     const std::filesystem::path ruta =
         rex::platform::GetExecutableFolder() / "logs" / "rex" / std::format("exporta_grande_{:016X}.bin", huella);

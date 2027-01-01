@@ -50,6 +50,9 @@ This repository used to hold Need for Speed: Most Wanted as well. That code is i
 - **[hedge-dev](https://github.com/hedge-dev/XenosRecomp)**: XenosRecomp.
 - **[centollOS](https://github.com/centollOS/SwitchWakerHD)** and fh1-nx: the uam shader compiler patches.
 - **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
+- **[Guilma](https://github.com/Guilma/halo3-nx)**: a fork of this project, with its fixes and speed-ups taken back here:
+  the optimizer of the generated code, cheaper draws, the rewritten particle runner, counted light flares, one sample in the
+  main menu, sound that is finished instead of dropped, and shaders that compile in half the time.
 - The other libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal

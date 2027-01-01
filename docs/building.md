@@ -33,12 +33,14 @@ PYTHON=python3 REXGLUE=$PWD/sdk/out/linux-arm64/rexglue tools/codegen.sh halo3
 cmake -S halo3 -B halo3/out/lto -G Ninja -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TOOLCHAIN_FILE=$PWD/tools/switch/cmake/switch-devkitA64.cmake \
   -DREXSDK_DIR=$PWD/sdk -DREXGLUE_PLATFORM_SWITCH=ON -DREXGLUE_SWITCH_DEKO3D=ON \
-  -DHALO3_LTO=ON -DHALO3_PLAIN_MEMORY=ON
+  -DHALO3_LTO=ON
 cmake --build halo3/out/lto -j2
 ```
 
-`HALO3_LTO` (link-time optimization) and `HALO3_PLAIN_MEMORY` (guest memory without `volatile`) make the game faster and
-the build slower; both are off by default.
+`HALO3_LTO` (link-time optimization) makes the game faster and the build slower; it is off by default.
+
+`tools/codegen.sh` also optimizes the generated code (`tools/optimize_generated.py`). To tell whether a fault is in that
+step, run it with `OPTIMIZE=0` and build with `-DHALO3_PLAIN_MEMORY=ON`, which needs the unoptimized code.
 
 A build folder only works at the path it was made in: after moving the repository, make a new one.
 

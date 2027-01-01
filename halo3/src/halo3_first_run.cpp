@@ -42,6 +42,13 @@ max_queued_frames = 10
 [gpu.deko]
 # Particles, water and light flares; false leaves them out
 exportacion_memoria = true
+
+# Measure one frame on the graphics chip every this many seconds, for the log; 0 = never
+perfil_gpu_s = 20
+
+[perf]
+# Find what the processor spends its time on, for logs/rex/rex_perfil.log; true is a little slower
+perfil_cpu = false
 )";
 
 [[maybe_unused]] bool Escribir(const std::filesystem::path& ruta, const void* datos, size_t bytes) {

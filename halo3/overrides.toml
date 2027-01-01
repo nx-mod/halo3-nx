@@ -25,8 +25,13 @@ longjmp_address = 0x826F36B0
 # Exact where the game's results depend on it: the dot products and reciprocal estimates differ from the console in
 # the last bit otherwise.
 [vector_math]
-vmsum3fp128 = "exact"
-vmsum4fp128 = "exact"
+#
+# The dot products are "fast" here: added in 64 bits and rounded once (rex/ppc/vmx_host.h), a few instructions on the
+# Switch, and as close to the true value as the console's own. "exact" repeats the console's aligned sum bit by bit,
+# some 60 instructions for each of the vector operations the game uses most: only films and network games recorded on a
+# console need it.
+vmsum3fp128 = "fast"
+vmsum4fp128 = "fast"
 fres = "exact"
 
 [functions]

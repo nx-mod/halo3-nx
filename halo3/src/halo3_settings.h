@@ -25,6 +25,13 @@ class Settings final : public rex::SettingOwner {
               "The game's motion blur, as on the Xbox 360. false = off, about 5 ms of GPU time less a frame at 307 MHz");
   REX_SETTING(bool, tiras_de_una, false,
               "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
+  // The game shows a finished frame at the next vblank. On a console that keeps up that is right; here a frame that is
+  // already late waited up to 16.7 ms more for it, with the game and the ring stopped: 97 % of the frames of the first
+  // session on a console lasted a multiple of 16.7 ms.
+  REX_SETTING(bool, no_esperar_pantalla, true,
+              "A frame that is late does not wait for the next screen refresh: that refresh is given to the game ahead "
+              "of time. false = always wait");
+
   REX_SETTING(bool, game_ramp, false, "Use the gamma ramp the game loads as it is (dark; testing)");
 
   // The ring thread's Horizon priority. At 0x2C it is the same as the vblank thread and the presenter, and Horizon does

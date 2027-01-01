@@ -120,6 +120,31 @@ std::vector<uint8_t> CodificarPng(const rex::deko3d::ImagenCapturada& imagen) {
   return png;
 }
 
+// The game's picture to a file; the renderer then lists a frame's draws under the number (stderr).
+bool Capturar(rex::gpu::Presenter* presentador, int n, const std::filesystem::path& ruta) {
+  rex::deko3d::ImagenCapturada imagen;
+  if (!presentador || !rex::deko3d::CapturarSalida(*presentador, imagen) || !imagen.ancho || !imagen.alto) {
+    REXLOG_WARN("[captura] {}: no hay imagen del juego que capturar", n);
+    return false;
+  }
+  rex::x360::g_volcar_dibujos_captura.store(n, std::memory_order_relaxed);
+  std::error_code ec;
+  std::filesystem::create_directories(ruta.parent_path(), ec);
+  const std::vector<uint8_t> png = CodificarPng(imagen);
+  std::ofstream fichero(ruta, std::ios::binary);
+  fichero.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
+  if (!fichero) {
+    REXLOG_WARN("[captura] No se pudo escribir {}", ruta.string());
+    return false;
+  }
+  REXLOG_INFO("[captura] {} ({}x{})", ruta.string(), imagen.ancho, imagen.alto);
+  return true;
+}
+
+std::function<rex::gpu::Presenter*()> g_presentador;  // the renderer's, while it lives (g_mutex)
+std::thread g_foto;
+std::atomic<bool> g_foto_en_curso{false};
+
 void Bucle(std::function<rex::gpu::Presenter*()> obtener_presentador, int cada_s, int maximo) {
   const std::filesystem::path carpeta = rex::platform::GetExecutableFolder() / "capturas";
   const auto inicio = std::chrono::steady_clock::now();
@@ -130,38 +155,20 @@ void Bucle(std::function<rex::gpu::Presenter*()> obtener_presentador, int cada_s
         return;
       }
     }
-    rex::gpu::Presenter* presentador = obtener_presentador ? obtener_presentador() : nullptr;
-    rex::deko3d::ImagenCapturada imagen;
-    if (!presentador || !rex::deko3d::CapturarSalida(*presentador, imagen) || !imagen.ancho ||
-        !imagen.alto) {
-      REXLOG_WARN("[captura] {}: no hay imagen del juego que capturar", n);
-      continue;
-    }
-    // The renderer lists the next frame's last draws under this number (stderr).
-    rex::x360::g_volcar_dibujos_captura.store(n, std::memory_order_relaxed);
-    std::error_code ec;
-    std::filesystem::create_directories(carpeta, ec);
-    const auto segundos = std::chrono::duration_cast<std::chrono::seconds>(
-                              std::chrono::steady_clock::now() - inicio)
-                              .count();
+    const auto segundos = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - inicio).count();
     char nombre[64];
-    std::snprintf(nombre, sizeof(nombre), "captura_%03d_%04llds.png", n,
-                  static_cast<long long>(segundos));
-    const std::filesystem::path ruta = carpeta / nombre;
-    const std::vector<uint8_t> png = CodificarPng(imagen);
-    std::ofstream fichero(ruta, std::ios::binary);
-    fichero.write(reinterpret_cast<const char*>(png.data()), std::streamsize(png.size()));
-    if (!fichero) {
-      REXLOG_WARN("[captura] No se pudo escribir {}", ruta.string());
-      continue;
-    }
-    REXLOG_INFO("[captura] {} ({}x{})", ruta.string(), imagen.ancho, imagen.alto);
+    std::snprintf(nombre, sizeof(nombre), "captura_%03d_%04llds.png", n, static_cast<long long>(segundos));
+    Capturar(obtener_presentador ? obtener_presentador() : nullptr, n, carpeta / nombre);
   }
 }
 
 }  // namespace
 
 void Arrancar(std::function<rex::gpu::Presenter*()> obtener_presentador) {
+  {
+    std::lock_guard<std::mutex> cerrojo(g_mutex);
+    g_presentador = obtener_presentador;
+  }
   const int cada_s = halo3::GetSettings().captura_cada_s.Get();
   if (cada_s <= 0 || g_hilo.joinable()) {
     return;
@@ -176,12 +183,57 @@ void Arrancar(std::function<rex::gpu::Presenter*()> obtener_presentador) {
               int(halo3::GetSettings().captura_max.Get()));
 }
 
+bool PedirFoto(int espera_s) {
+  if (g_foto_en_curso.exchange(true)) {
+    return false;  // one is on its way
+  }
+  if (g_foto.joinable()) {
+    g_foto.join();  // the previous one, over
+  }
+  g_foto = std::thread([espera_s] {
+    static int numero = 900;
+    std::unique_lock<std::mutex> cerrojo(g_mutex);
+    if (!g_cv.wait_for(cerrojo, std::chrono::seconds(espera_s), [] { return g_parar; }) && g_presentador) {
+      const std::filesystem::path carpeta = rex::platform::GetExecutableFolder() / "logs" / "rex";
+      std::error_code ec;
+      int n = ++numero;
+      while (std::filesystem::exists(carpeta / ("photo_" + std::to_string(n) + ".png"), ec)) {
+        n = ++numero;  // from an earlier session
+      }
+      const auto presentador = g_presentador;
+      cerrojo.unlock();
+      // One the game takes by itself leaves a mark while it lasts: if it ever ended the session, it is not tried again.
+      const std::filesystem::path marca = carpeta / "photo_en_cours.txt";
+      const bool sola = espera_s == 0;
+      if (!sola || !std::filesystem::exists(marca, ec)) {
+        if (sola) {
+          std::filesystem::create_directories(carpeta, ec);
+          std::ofstream(marca) << "photo " << n << "\n";
+        }
+        Capturar(presentador(), n, carpeta / ("photo_" + std::to_string(n) + ".png"));
+        if (sola) {
+          std::filesystem::remove(marca, ec);
+        }
+      }
+    }
+    g_foto_en_curso = false;
+  });
+  return true;
+}
+
 void Parar() {
   {
     std::lock_guard<std::mutex> cerrojo(g_mutex);
     g_parar = true;
   }
   g_cv.notify_all();
+  if (g_foto.joinable()) {
+    g_foto.join();
+  }
+  {
+    std::lock_guard<std::mutex> cerrojo(g_mutex);
+    g_presentador = nullptr;
+  }
   if (g_hilo.joinable()) {
     g_hilo.join();
   }

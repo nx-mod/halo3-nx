@@ -44,7 +44,7 @@ The deko3d renderer's libraries (SPIRV-Cross is fetched with `tools/fetch_thirdp
 | Library | License |
 |---|---|
 | [deko3d](https://github.com/devkitPro/deko3d) (devkitPro's package) | zlib |
-| [uam](https://github.com/devkitPro/uam), in `sdk/thirdparty/uam`: as vendored by [SwitchWakerHD](https://github.com/centollOS/SwitchWakerHD), with fh1-nx's patches 8 to 26 and this port's 27 (its `PATCHES.md`) | zlib for uam's own files, MIT for the Mesa parts, GPL-3.0 for patches 8 to 26 |
+| [uam](https://github.com/devkitPro/uam), in `sdk/thirdparty/uam`: as vendored by [SwitchWakerHD](https://github.com/centollOS/SwitchWakerHD), with fh1-nx's patches 8 to 26, this port's 27 to 29 and Guilma's 30 (its `PATCHES.md`) | zlib for uam's own files, MIT for the Mesa parts, GPL-3.0 for patches 8 to 26 |
 | [SPIRV-Cross](https://github.com/KhronosGroup/SPIRV-Cross) | Apache-2.0 |
 
 ### FFmpeg and libmspack (LGPL)

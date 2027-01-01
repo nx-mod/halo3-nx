@@ -8,6 +8,14 @@ project(halo3 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# The Xbox 360's vector unit flushes denormals to zero and its scalar unit does not, so the recompiled code changes the
+# processor's mode whenever one follows the other, and a Cortex-A57 empties its pipeline each time. With this, denormals
+# are kept everywhere: a vector result under 1.2e-38 stays that small instead of zero. For every target, or for none.
+option(HALO3_SINGLE_FP_MODE "One floating-point mode for scalar and vector code" ON)
+if(HALO3_SINGLE_FP_MODE)
+    add_compile_definitions(REX_SINGLE_FP_MODE=1)
+endif()
+
 set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "ReXGlue SDK")
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(halo3 OUTPUT_DIR generated/default)

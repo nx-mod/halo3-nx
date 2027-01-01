@@ -57,9 +57,15 @@ They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_
 | `gpu.deko.destinos_flotantes` | true | Float render targets for the HDR chain |
 | `gpu.deko.vertices_por_atributos` | true | Vertices read by the GPU's vertex fetch instead of by shader code, which has 18-20 % fewer instructions in the foliage shaders. Speed not yet measured on the console |
 | `halo3.bucles_estructurados_etapas` | 1 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |
+| `gpu.deko.perfil_gpu_s` | 20 | Profile: every 20 s one frame is timed draw by draw on the GPU, and the log gets the costliest passes and shaders. 0 = never |
+| `perf.perfil_cpu` | false | Profile: what each thread runs, looked at every 1 ms, in `logs/rex/rex_perfil.log` every 10 s. Slower while on: measure the frame rate without it. `addr2line` on the build's ELF names the functions |
 | `halo3.motion_blur` | true | The game's motion blur |
 | `gpu.deko.frontal_10_bits` | true | The finished frame in 10 bits a channel, as on the Xbox 360 |
 | `gpu.deko.exponente_texturas` | true | The power of two each texture is scaled by when read |
+| `gpu.deko.escena_octavos` | 8 | The scene's size in eighths of the Xbox 360's on each side: 6 = 864x480 instead of 1152x640. 0 = automatic: 8, 7 or 6, as the GPU keeps up (AjustarEscala). It can change while playing. Shadows, half-size effects, what the CPU reads back, and the tone-mapped picture with the interface over it (EsPaseInterfaz) keep theirs |
+| `gpu.deko.muestras_4x` | false | The main menu's 4x MSAA surfaces with their four samples a pixel. false: one, a quarter of the pixels to blend, clear and copy, without the smooth edges. Only with an even `escena_octavos` |
+| `gpu.deko.anotar_planos` | false | Diagnostic: flat draws and their shaders' text to `logs/rex`, and the state of a frame in 300 to `rex_stderr.log`. Was always on, and each write was a hitch of 0.1 to 0.2 s |
+| `gpu.deko.contar_oclusion` | true | Occlusion queries answered with the samples the GPU counted; false = always visible |
 | `gpu.deko.parches` | true | Triangle patches with adaptive tessellation: the water |
 | `gpu.deko.anisotropico_del_juego` | true | The anisotropic filtering the game asks for |
 | `halo3.usar_biblioteca_shaders` | false | Offline shader library; older than the translator's fixes |
