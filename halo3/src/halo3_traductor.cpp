@@ -71,6 +71,39 @@ static bool EnPaqueteGrandes(uint64_t huella) {
   return std::find(huellas.begin(), huellas.end(), huella) != huellas.end();
 }
 
+// The motion blur takes the same samples at every pixel, however short its smear: a full-screen pass of texture reads that
+// mostly fall on one texel. Here a smear takes two samples for every three texels it crosses and one more (each one is
+// filtered, so it covers two), never more than the game's, and one under a twentieth of a texel none. The samples stay centred where the game's are, so the picture is the same (within
+// 3/255 on a noisy test image; all the game's samples, the game's own result).
+static void CheapenMotionBlur(std::string& texto) {
+  constexpr std::string_view kDecision = "p0 = r0.w != 0.0;", kLoop = "xeIt0 < i18.x;";
+  const size_t decision = texto.find(kDecision), loop = texto.find(kLoop);
+  if (decision == std::string::npos || loop == std::string::npos || loop < decision ||
+      texto.find(kDecision, decision + 1) != std::string::npos || texto.find(kLoop, loop + 1) != std::string::npos ||
+      texto.find("s1_InvTamano") == std::string::npos) {
+    return;  // translated otherwise: the game's as it is
+  }
+  texto.replace(loop, kLoop.size(), "xeIt0 < samples;");
+  // r0.x and r0.z: a sample's step, across and down; r1.z and r1.x: where it starts; r1.w: one over the samples.
+  texto.insert(decision + kDecision.size(), R"(
+	int samples = i18.x;
+	if (p0)
+	{
+		float2 travel = abs(r0.xz) * float(i18.x) / s1_InvTamano;
+		float len = max(travel.x, travel.y);
+		p0 = len >= 0.05;
+		samples = p0 ? int(min(float(i18.x), ceil(len * 0.67) + 1.0)) : 0;
+		if (p0)
+		{
+			float stride = float(i18.x) / float(samples);
+			r1.xz = r1.xz + r0.zx * (0.5 * (float(i18.x) + 1.0) - 0.5 * stride * (float(samples) + 1.0));
+			r0.xz = r0.xz * stride;
+			r1.w = r1.w * stride;
+		}
+	}
+)");
+}
+
 bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, uint32_t interpoladores,
                          uint32_t posicion_pixel, rex::x360::EntradaShader& e, std::string& error) {
   if (microcodigo.empty() || microcodigo.size() > 0x10000) {
@@ -92,6 +125,10 @@ bool TraducirMicrocodigo(bool vertices, std::span<const uint32_t> microcodigo, u
   } catch (const std::exception& excepcion) {
     error = excepcion.what();
     return false;
+  }
+  constexpr uint64_t kMotionBlurShader = 0x4003ED81D05F7A79ull;  // as in halo3_gpu.cpp
+  if (!vertices && XXH3_64bits(microcodigo.data(), microcodigo.size_bytes()) == kMotionBlurShader) {
+    CheapenMotionBlur(texto);
   }
   const std::string_view cuerpo = nucleo::Cuerpo(texto);
   // Diagnostic: the exporting shaders too large for the export code (nucleo::kPalabrasMaxExportacion), their microcode

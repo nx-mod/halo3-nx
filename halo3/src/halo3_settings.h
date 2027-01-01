@@ -16,9 +16,8 @@ class Settings final : public rex::SettingOwner {
  public:
   Settings() : SettingOwner("halo3") {}
 
-  // The front buffer reaches the output already gamma-encoded, and the ramp the game loads (0 60 186 454 1021 of 1023
-  // at 0 64 128 192 255) darkens it far too much. By default the output applies only the console's own display
-  // correction, the ramp Direct3D loads before the game's (0 196 467 748 1023), with brightness on top.
+  // The output applies the ramp the game loads (0 60 186 454 1021 of 1023 at 0 64 128 192 255), as the console's display
+  // does, with this brightness before it. The game's own brightness setting changes that ramp.
   REX_SETTING(rex::f64, brightness, 1.0, "Picture brightness: 1.0 normal, above brighter, below darker",
               Range{0.5, 2.0});
   REX_SETTING(bool, motion_blur, true,
@@ -35,7 +34,10 @@ class Settings final : public rex::SettingOwner {
               "A frame that is late does not wait for the next screen refresh: that refresh is given to the game ahead "
               "of time. false = always wait");
 
-  REX_SETTING(bool, game_ramp, false, "Use the gamma ramp the game loads as it is (dark; testing)");
+  // False was the default while the game could not read the brightness of its scene back (RenderDk::Copiar): its
+  // exposure stayed at the minimum, and the brighter ramp Direct3D loads first (0 196 467 748 1023) hid part of it.
+  REX_SETTING(bool, game_ramp, true,
+              "Use the display ramp the game loads, as the Xbox 360 does. false = a brighter, paler picture");
 
   // The ring thread's Horizon priority. At 0x2C it is the same as the vblank thread and the presenter, and Horizon does
   // not time-slice threads of equal priority above 0x3B: a busy ring kept them waiting for a core. One step lower lets

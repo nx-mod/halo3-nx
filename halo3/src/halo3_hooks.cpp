@@ -3,6 +3,7 @@
 // Each one is called from the generated code at the address given in overrides.toml, before the instruction
 // there. They are declared by the generated code itself (extern, global namespace), so the names must match.
 
+#include <atomic>
 #include <chrono>
 
 #include <rex/platform.h>
@@ -11,6 +12,7 @@
 #include "halo3_settings.h"
 
 #if REX_PLATFORM_SWITCH
+extern "C" bool RexSwitchKeepCurrentThreadOnCores(uint64_t mask, int preferred);
 extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
 #endif
 
@@ -41,6 +43,8 @@ void Halo3AudioBarrierYield() {
     if (const int32_t prioridad = halo3::GetSettings().mezcla_prioridad.Get(); prioridad >= 0x2B && prioridad <= 0x3B) {
       RexSwitchSetCurrentThreadPriorityOk(prioridad);
     }
+    static std::atomic<int> mixers{0};  // core 2 is the ring thread's; one on each of the others, to begin with
+    RexSwitchKeepCurrentThreadOnCores(0b011, mixers.fetch_add(1, std::memory_order_relaxed) & 1);
   }
 #endif
   rex::platform::SleepFor(std::chrono::microseconds(20));

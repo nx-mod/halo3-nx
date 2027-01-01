@@ -407,6 +407,53 @@ have been bound, so the scene started every frame with no ZCULL. Depth clears ar
 (`nfsmw_dk_borrado_z_aplazado`, on) to right after the target is next bound for drawing, so the ZCULL data starts the
 pass valid; a pending clear is also done before the target is copied or swapped.
 
+Halo 3 also clears depth with a draw (Direct3D's fast clear of a colour buffer) between its two drawings of the
+scenery, which dropped the scene's ZCULL before the lighting. A whole clear of that kind is now deferred too
+(`DeferDepthClear`). Its leaves and grass write, in the second drawing, the stencil value the first one left: when
+`MatchFirstPass` finds that first drawing, the stencil write is dropped and depth is tested before the pixel shader.
+Neither has been measured on the console yet.
+
+**Halo 3's water.** The game divides each patch by its distance only, so the water behind the camera cost as much as the
+water in view. `WaterPatchesOffscreen` leaves out the patches past one side of the screen, with a margin wider than the waves, before
+their triangles are made; the triangles of the rest go in columns four wide, which the GPU's vertex reuse prefers.
+
+**Signed textures.** A draw's sign words (bytes 512-639) are now constants in the pixel shader (`ShaderDe`'s `signos`):
+choosing the conversion for each pixel was up to half of the code of the ground's shaders. The version that reads them
+draws until the new one is compiled, last in the queue. Not measured on the console yet.
+
+**Halo 3's brightness.** The game measures its picture (72x40, then 18x10, then one texel with the log2 of the brightness),
+reads that texel back and moves the exposure. The Xbox copies in blocks of 8 rows, so the game asks for 8 or 16 rows when it
+drew 1 or 10. `Copiar` took those for a larger internal resolution and shrank them: the texel read back was a leftover, and
+the exposure stayed at the level's minimum, up to 7 times too dark. Rounded requests are now copied 1:1. The display ramp the
+game loads (`halo3.game_ramp`) is back on: the paler one hid part of this. Log: `measured brightness`. On the
+console (2027-01-01) the exposure follows the scene, from 1.6 to 6.3; it was 0.9 or less.
+
+**Patches of light at the right of the screen.** Seen once the exposure worked. The resolved width is a multiple of 8 too: the
+18x10 steps of the bloom lived in a 24-wide texture whose last 6 columns were never drawn. Halo 3's 512-wide shadow map was
+488 to 504 wide the same way. `ResolvedWidth` now takes the width the draws sample the texture with, from the second frame on.
+Log: `resolved texture`. Not on the console yet.
+
+**Particles.** In fights one program (VS `267F070CEF014453`) was 85 to 90 % of their time: about 80 draws a frame of some 13 points,
+180 us each. Most of that looks like waiting for memory: its code was in three copies (4, 8 and 16 points), spread over 1 MB, and cold at
+every draw. Now there is one copy for any number of points, each program's code lies together, and what the last draws used is
+loaded at the start of the next one (`PrefetchExport`). Same output on all nine programs. On a phone, with the caches emptied
+before each draw: 37 to 17 us on a fast core, 99 to 65 us on a small one. `particles.inc` has to be generated again
+(`tools/particles.sh`). Not on the console yet.
+
+**Plants, texture sizes, booleans.** `CullPlants` leaves out plants out of view or faded away. `UseSentSizes` takes texture
+sizes from constants instead of asking the texture. `BakeBooleans` compiles a pixel shader for the boolean constants it is
+drawn with (at most 8 versions). Not measured on the console yet.
+
+**Halo 3's main thread.** In fights it wanted a core and had none 31 % of the time.
+- Map files are read by a thread of their own (sdk `background_reader.cpp`). The game opens them for that and polls the result;
+  reading on the calling thread stopped it for 3 to 17 % of its time. Log: `background file reads`.
+- It runs just above the other game threads (`kernel.main_thread_priority`), and no longer waits for their 10 ms turns. The
+  sound and ring threads stay above it.
+- The ring thread has core 2, and the sound threads keep to cores 0 and 1. Horizon leaves a ready thread in its core's queue
+  while another core runs less urgent ones: the ring waited behind the sound 27 % of the time.
+
+Neither has been measured on the console yet.
+
 **Sky.** `nfsmw_nativo_cielo_aplazado` (on), NVK's criteria and guard (the sky's pixel shader, opaque, depth test
 without writing, no stencil, 480 indices, first draw of the scene's pass; 90 frames with exactly one dome before
 deferring). The deferred draw keeps the state it left in the draw state record and its buffers in the slot's ring; it

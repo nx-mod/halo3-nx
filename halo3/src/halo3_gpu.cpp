@@ -58,6 +58,7 @@
 #include "gpu/xenos/command_processor.h"
 #include "gpu/xenos/xenos_graphics_driver_base.h"
 
+extern "C" bool RexSwitchKeepCurrentThreadOnCores(uint64_t mask, int preferred);
 extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
 
 namespace halo3::gpu {
@@ -392,7 +393,8 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
           tabla[i].fill(uint16_t(std::clamp(salida, 0.0f, 1.0f) * 1023.0f + 0.5f));
           continue;
         }
-        const uint32_t v = (i * 1023 + 127) / 255;
+        const double brighter = brillo > 0.0 ? std::pow(double(i) / 255.0, 1.0 / std::clamp(brillo, 0.5, 2.0)) : double(i) / 255.0;
+        const uint32_t v = uint32_t(brighter * 1023.0 + 0.5);
         for (uint32_t c = 0; c < 3; ++c) {
           const EntradaPwl& e = rampa_pwl_[v >> 3][c];
           const float salida = (float(e.base) + float((v & 7) * e.delta) * 0.125f) / 65472.0f;
@@ -590,6 +592,10 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       const bool ok = RexSwitchSetCurrentThreadPriorityOk(priority);
       REXGPU_INFO("[gpu] ring thread at priority {:#x}{}", priority, ok ? "" : " (refused)");
     }
+    // The sound threads are more urgent and keep to cores 0 and 1: in fights this one was ready and without a core 27 % of
+    // the time.
+    const bool placed = RexSwitchKeepCurrentThreadOnCores(0b100, 2);
+    REXGPU_INFO("[gpu] ring thread on core 2, sound on 0 and 1{}", placed ? "" : " (refused)");
     uint32_t read = 0;
     uint32_t generation = 0;
     while (active_.load(std::memory_order_acquire)) {
