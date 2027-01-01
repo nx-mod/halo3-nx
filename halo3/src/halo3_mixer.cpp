@@ -26,6 +26,11 @@ REX_HOOK_RAW(sub_826C5010) {
   };
   uint32_t dst = ctx.r3.u32, src = ctx.r4.u32;
   const float32x4_t paso = leer(ctx.r6.u32);
+  // Silent from beginning to end: the surround channels a sound does not play in. It would add zeros.
+  const uint32x4_t suena = vmvnq_u32(vandq_u32(vceqzq_f32(paso), vceqzq_f32(leer(ctx.r5.u32))));
+  if (!vmaxvq_u32(suena)) {
+    return;
+  }
   const float32x4_t paso2 = vaddq_f32(paso, paso), paso3 = vaddq_f32(paso2, paso), paso4 = vaddq_f32(paso2, paso2);
   float32x4_t v0 = leer(ctx.r5.u32);
   float32x4_t v1 = vaddq_f32(v0, paso), v2 = vaddq_f32(v0, paso2), v3 = vaddq_f32(v0, paso3);

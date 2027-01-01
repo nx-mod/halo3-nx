@@ -8,6 +8,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `iso_a_ftp.py` ("ISO to FTP") | Copies an ISO's files straight to the console's FTP server. Resumable |
 | `fetch_thirdparty.py` | Fetches the SDK's third-party sources |
 | `release.sh` | Checks and publishes a release, in the form the updater reads |
+| `particles.sh` | Compiles the disc's particle programs to C++ (`halo3/generated/particles.inc`) |
 | `tests/halo3_config_test.cpp` | Tests of adding new settings to a player's `halo3.toml` |
 | `tests/halo3_update_test.cpp` | Tests of the updater's parts that need no console |
 | `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` and `optimize_generated.py` on the game and on its audio DLLs (`OPTIMIZE=0`: the first, and `guest_memory.py`) |

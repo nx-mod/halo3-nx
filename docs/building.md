@@ -27,6 +27,14 @@ cmake --build sdk/out/linux-arm64 --target rexglue -j2
 PYTHON=python3 REXGLUE=$PWD/sdk/out/linux-arm64/rexglue tools/codegen.sh halo3
 ```
 
+Then the particle programs, which are in the disc's maps (an `.iso` or an extracted game folder):
+
+```sh
+tools/particles.sh <iso or game folder>
+```
+
+Without this the game works, but its particles take about 1.4 times as long.
+
 ## 4. Build the NRO
 
 ```sh

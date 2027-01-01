@@ -4,7 +4,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 # The version of the port: a release is the tag v<version>, and the updater compares it with this one.
-set(HALO3_VERSION "1.0.0")
+set(HALO3_VERSION "1.0.1")
 project(halo3 VERSION ${HALO3_VERSION} LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
@@ -19,6 +19,14 @@ if(HALO3_SINGLE_FP_MODE)
 endif()
 
 set(REXSDK_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../sdk" CACHE PATH "ReXGlue SDK")
+# The game's particle programs as C++ (tools/particles.sh). Without the file they are interpreted, which is slower.
+set(HALO3_PARTICLES "${CMAKE_CURRENT_SOURCE_DIR}/generated/particles.inc")
+if(EXISTS "${HALO3_PARTICLES}")
+    set(REXGLUE_X360_EXPORT_COMPILADOS "${HALO3_PARTICLES}" CACHE FILEPATH "" FORCE)
+else()
+    message(WARNING "No ${HALO3_PARTICLES}: particles will be slower. Run tools/particles.sh.")
+    set(REXGLUE_X360_EXPORT_COMPILADOS "" CACHE FILEPATH "" FORCE)
+endif()
 add_subdirectory("${REXSDK_DIR}" rexglue-sdk)
 rexglue_project(halo3 OUTPUT_DIR generated/default)
 
