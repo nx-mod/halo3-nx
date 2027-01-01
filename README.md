@@ -14,13 +14,11 @@ deko3d renderer.
 ## Status
 
 In progress. The menu, cutscenes and levels are drawn, with sound, at the Xbox 360's own resolution (1152x640). The
-original runs at 30 frames/s; measured in the first level:
+original runs at 30 frames/s. Measured with v1.0.3 in the first levels, as averages over 10 seconds:
 
-| Graphics clock | Levels | Main menu |
-| --- | --- | --- |
-| 307 MHz (the Switch's own, handheld) | 10 to 21 frames/s | not measured |
-| 460 MHz (set by hand) | 7 to 26 frames/s, lowest in fights | 24 to 30 frames/s |
-| 768 MHz (the Switch's own when docked; set by hand here) | 15 to 29 frames/s | 30 frames/s |
+| Graphics clock | Levels | Big fights | Main menu |
+| --- | --- | --- | --- |
+| 460 MHz (set by hand) | 18 to 30 frames/s | 10 to 18 frames/s | about 29 frames/s |
 
 **To see the frame rate, press L + R + Up in the game**; the same buttons hide it. To have it on from the start, set
 `fps_overlay = true` in `halo3.toml`.
