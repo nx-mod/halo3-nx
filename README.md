@@ -21,11 +21,60 @@ original runs at 30 frames/s; measured in the first level on 2026-12-31:
 | 307 MHz (the Switch's own, handheld) | 10 to 21 frames/s | not measured |
 | 768 MHz (the Switch's own when docked; set by hand here) | 15 to 29 frames/s | 30 frames/s |
 
+**To see the frame rate, press L + R + Up in the game**; the same buttons hide it. To have it on from the start, set
+`fps_overlay = true` in `halo3.toml`.
+
 The game never changes the console's clocks. Some effects are still missing or wrong. Open work is in [TODO.md](TODO.md).
 
 ![The main menu](docs/images/menu.jpg)
 
 ![A waterfall in the first level](docs/images/waterfall.jpg)
+
+## Install
+
+You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an `.iso`, and about 7 GB free on the SD card
+(14 GB while the game is copied out of the `.iso`).
+
+1. Download `halo3-nx-v….zip` from the [latest release](https://github.com/nx-mod/halo3-nx/releases/latest), unpack it at the
+   root of the SD card, and put your disc beside the program:
+
+   ```
+   sdmc:/switch/halo3-nx/
+       halo3.nro
+       halo3.toml
+       Halo 3.iso      your disc
+   ```
+
+2. Start `halo3.nro` with the full memory of a game: hold **R** while you start any installed game, and open it from the
+   homebrew menu that appears. From the album it does not have enough memory. A forwarder on the home menu works too.
+3. The first start copies the game out of the `.iso` into `game/`. It takes a while; the screen shows how far it is, and it
+   goes on where it was if you stop it. Afterwards you can delete the `.iso`.
+
+An `.iso` over 4 GB needs an **exFAT** card. On a FAT32 card, extract the disc on a computer instead
+(`python3 tools/fase1_extraer.py "Halo 3.iso" -o game`) and copy the `game` folder beside `halo3.nro`.
+
+Only this version of the game works: title `4D5307E6`, media ID `699E0227`, a `default.xex` of 8,929,280 bytes. It is
+region-free.
+
+### Shaders
+
+There is nothing to download: **the game makes its own shaders from your disc's files as you play.** The first time something
+new appears it can be missing for a moment, and the first minutes are slower; then it is kept in `cache/` and is there at once
+the next time. Do not delete `cache/`. After an update the shaders may be made again once.
+
+### Controls
+
+The Xbox 360 controller's, with its triggers on **ZL** and **ZR**, its bumpers on **L** and **R**, Start on **+** and Back on
+**-**. **L + R + Up** shows or hides the frame rate.
+
+### Settings and updates
+
+`halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the game
+asks at the start whether to install a newer version; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
+touched.
+
+To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
+[issue](https://github.com/nx-mod/halo3-nx/issues).
 
 ## Layout
 

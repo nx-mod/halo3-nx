@@ -46,11 +46,4 @@ A build folder only works at the path it was made in: after moving the repositor
 
 ## 5. Copy it to the SD card
 
-```
-sdmc:/halo3-nx/
-    halo3-nx.nro        halo3/out/lto/halo3.nro
-    game/               the files of the disc
-```
-
-Instead of `game/`, the disc's `.iso` can go in the folder: the first start copies it into `game/` (it needs an exFAT
-card). Start the NRO in title takeover mode (hold R while starting a game).
+`halo3/out/lto/halo3.nro` and `halo3/halo3.toml`, as the [README](../README.md#install) says.

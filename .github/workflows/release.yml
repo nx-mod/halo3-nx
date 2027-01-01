@@ -1,0 +1,54 @@
+name: Release
+
+# Pushing a tag v<version> publishes that version: the draft release of the same name, which tools/release.sh made with
+# halo3.nro in it, is checked, gets its other files and goes public. The program itself cannot be built here: its code is
+# generated from the player's disc, which is not in this repository.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The program in the draft
+        run: |
+          mkdir out
+          gh release download "$TAG" --pattern halo3.nro --dir out
+
+      - name: Check that it is this version
+        run: |
+          version=$(sed -n 's/^set(HALO3_VERSION "\(.*\)")$/\1/p' halo3/CMakeLists.txt)
+          [ "v$version" = "$TAG" ] || { echo "::error::the tag is $TAG but halo3/CMakeLists.txt says $version"; exit 1; }
+          [ "$(tail -c +17 out/halo3.nro | head -c 4)" = NRO0 ] || { echo "::error::halo3.nro is not a Switch program"; exit 1; }
+          grep -qaF "You have v$version." out/halo3.nro || { echo "::error::halo3.nro is not version $version"; exit 1; }
+
+      # The updater downloads halo3.nro and checks it against SHA256SUMS.txt (halo3/src/halo3_update.cpp). The zip is for a
+      # first installation: unpack it at the root of the SD card.
+      - name: The other files
+        run: |
+          cp halo3/halo3.toml out/
+          mkdir -p card/switch/halo3-nx
+          cp out/halo3.nro out/halo3.toml card/switch/halo3-nx/
+          (cd card && zip -qr "../out/halo3-nx-$TAG.zip" switch)
+          cd out && sha256sum halo3.nro halo3.toml "halo3-nx-$TAG.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt
+
+      - name: Publish
+        run: |
+          gh release upload "$TAG" out/halo3.toml "out/halo3-nx-$TAG.zip" out/SHA256SUMS.txt --clobber
+          gh release edit "$TAG" --draft=false --latest

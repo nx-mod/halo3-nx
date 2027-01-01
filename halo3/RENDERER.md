@@ -57,8 +57,10 @@ They go in `halo3.toml`, beside the NRO. The names from before SDK 0.16 (`halo3_
 | `gpu.deko.destinos_flotantes` | true | Float render targets for the HDR chain |
 | `gpu.deko.vertices_por_atributos` | true | Vertices read by the GPU's vertex fetch instead of by shader code, which has 18-20 % fewer instructions in the foliage shaders. Speed not yet measured on the console |
 | `halo3.bucles_estructurados_etapas` | 1 | Structured shader loops, cheaper on the GPU: 0 none, 1 all, 2 pixel shaders, 3 vertex shaders |
-| `gpu.deko.perfil_gpu_s` | 20 | Profile: every 20 s one frame is timed draw by draw on the GPU, and the log gets the costliest passes and shaders. 0 = never |
+| `gpu.deko.perfil_gpu_s` | 0 | Profile: every this many seconds (20 is a good value) one frame is timed draw by draw on the GPU, and the log gets the costliest passes and shaders. 0 = never |
 | `perf.perfil_cpu` | false | Profile: what each thread runs, looked at every 1 ms, in `logs/rex/rex_perfil.log` every 10 s. Slower while on: measure the frame rate without it. `addr2line` on the build's ELF names the functions |
+| `ui.fps_overlay` | false | The frame rate and the build on the screen from the start. L+R+Up shows or hides them |
+| `halo3.auto_update` | true | Offers a newer release at the start (`src/halo3_update.cpp`) |
 | `halo3.motion_blur` | true | The game's motion blur |
 | `gpu.deko.frontal_10_bits` | true | The finished frame in 10 bits a channel, as on the Xbox 360 |
 | `gpu.deko.exponente_texturas` | true | The power of two each texture is scaled by when read |

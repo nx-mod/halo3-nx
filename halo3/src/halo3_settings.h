@@ -23,6 +23,9 @@ class Settings final : public rex::SettingOwner {
               Range{0.5, 2.0});
   REX_SETTING(bool, motion_blur, true,
               "The game's motion blur, as on the Xbox 360. false = off, about 5 ms of GPU time less a frame at 307 MHz");
+  REX_SETTING(bool, auto_update, true,
+              "Switch: at the start, when the console is online, offer a newer release of this port (halo3_update.cpp)",
+              kInitOnly);
   REX_SETTING(bool, tiras_de_una, false,
               "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
   // The game shows a finished frame at the next vblank. On a console that keeps up that is right; here a frame that is

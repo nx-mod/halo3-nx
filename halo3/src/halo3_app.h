@@ -24,6 +24,7 @@
 #include "generated/default/halo3_init.h"
 #include "halo3_first_run.h"
 #include "halo3_settings.h"
+#include "halo3_update.h"
 
 class Halo3App : public rex::app::TitleApp {
  public:
@@ -54,10 +55,14 @@ class Halo3App : public rex::app::TitleApp {
     REX_TRY_VOID(deko.sombra_minimo.Set(SettingLayer::kTitle, false));
     REX_TRY_VOID(deko.cielo_aplazado.Set(SettingLayer::kTitle, false));
 
+    // A diagnostic that slows a frame in every 20 s: only when halo3.toml asks for it.
+    REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
+
     // Saves stay where the versions before SDK 0.16 kept them.
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/halo3"));
 
     halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get());
+    halo3::update::Offer(rex::platform::GetExecutablePath(), REX_PATHS().config_file.Get());
     if (const auto game = FindGame(); !game.empty()) {
       REX_TRY_VOID(GetTitleRuntime().GetTitlePaths().game_root.Set(SettingLayer::kTitle, game));
     }

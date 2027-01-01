@@ -1,5 +1,7 @@
 #include "halo3_first_run.h"
 
+#include "halo3_toml.h"  // halo3.toml as a string (CMakeLists.txt)
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -23,34 +25,6 @@
 namespace halo3::first_run {
 namespace {
 
-constexpr char kAjustes[] = R"(# Halo 3 settings. Read when the game starts. Delete this file to get the defaults back.
-
-[halo3]
-# Picture brightness: 1.0 is normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
-brightness = 1.0
-
-# The game's motion blur, as on the Xbox 360; false is a little faster
-motion_blur = true
-
-[apu]
-# Mute all sound
-mute = false
-
-# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (4 to 64)
-max_queued_frames = 10
-
-[gpu.deko]
-# Particles, water and light flares; false leaves them out
-exportacion_memoria = true
-
-# Measure one frame on the graphics chip every this many seconds, for the log; 0 = never
-perfil_gpu_s = 20
-
-[perf]
-# Find what the processor spends its time on, for logs/rex/rex_perfil.log; true is a little slower
-perfil_cpu = false
-)";
-
 [[maybe_unused]] bool Escribir(const std::filesystem::path& ruta, const void* datos, size_t bytes) {
   std::FILE* f = std::fopen(ruta.string().c_str(), "wb");
   if (!f) return false;
@@ -63,7 +37,7 @@ perfil_cpu = false
 void EscribirAjustes(const std::filesystem::path& ruta) {
   std::error_code ec;
   if (!ruta.empty() && !std::filesystem::exists(ruta, ec) && !ec) {
-    Escribir(ruta, kAjustes, sizeof(kAjustes) - 1);
+    Escribir(ruta, kHalo3Toml, sizeof(kHalo3Toml) - 1);
   }
 }
 
