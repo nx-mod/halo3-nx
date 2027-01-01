@@ -31,7 +31,7 @@ The game never changes the console's clocks. Some effects are still missing or w
 
 ![The jungle in the first level](docs/images/jungle.jpg)
 
-![A fight in the first level](docs/images/battle.jpg)
+![A fight in the first level](docs/images/trees.jpg)
 
 ## Install
 
