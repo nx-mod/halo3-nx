@@ -43,12 +43,16 @@ jobs:
       - name: The other files
         run: |
           cp halo3/halo3.toml out/
+          # The "New" part of the release's notes as plain text, for the updater's screen.
+          gh release view "$TAG" --json body -q .body | tr -d '\r' | sed -n '/^## New/,/^## /{/^## /d;p}' |
+            sed -E 's/\[([^]]*)\]\([^)]*\)/\1/g; s/[`*]//g; /^$/d' > out/NEW.txt
+          [ -s out/NEW.txt ] || { echo "::error::the notes have no New section"; exit 1; }
           mkdir -p card/switch/halo3-nx
           cp out/halo3.nro out/halo3.toml card/switch/halo3-nx/
           (cd card && zip -qr "../out/halo3-nx-$TAG.zip" switch)
-          cd out && sha256sum halo3.nro halo3.toml "halo3-nx-$TAG.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt
+          cd out && sha256sum halo3.nro halo3.toml NEW.txt "halo3-nx-$TAG.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Publish
         run: |
-          gh release upload "$TAG" out/halo3.toml "out/halo3-nx-$TAG.zip" out/SHA256SUMS.txt --clobber
+          gh release upload "$TAG" out/halo3.toml out/NEW.txt "out/halo3-nx-$TAG.zip" out/SHA256SUMS.txt --clobber
           gh release edit "$TAG" --draft=false --latest

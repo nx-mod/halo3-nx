@@ -81,6 +81,20 @@ std::string SumOf(std::string_view list, std::string_view file) {
   return {};
 }
 
+std::vector<std::string> NewLines(std::string_view text, size_t width, size_t most) {
+  std::vector<std::string> lines;
+  while (!text.empty() && lines.size() < most) {
+    const size_t end = text.find('\n');
+    std::string line;
+    for (const char c : text.substr(0, end)) {
+      if (c >= ' ' && c < 127 && line.size() < width) line += c;
+    }
+    if (!line.empty()) lines.push_back(line);
+    text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+  }
+  return lines;
+}
+
 // The settings are read after this runs, so the one line is looked for here.
 bool Wanted(std::string_view settings) {
   while (!settings.empty()) {
@@ -273,6 +287,25 @@ class Screen {
   PadState pad_{};
 };
 
+// What the release brings, from the bottom of the screen up. Releases before 1.0.2 have no NEW.txt: nothing is shown.
+void PrintNew(const std::string& tag, Screen& screen) {
+  constexpr size_t kColumns = 80, kLastRow = 44, kMost = 20;  // libnx's console is 80x45
+  std::string text;
+  if (!Fetch(kDownload + tag + "/NEW.txt", [&](const char* data, size_t n, long long) {
+        text.append(data, n);
+        return text.size() < kPiece;
+      })) {
+    return;
+  }
+  const std::vector<std::string> lines = NewLines(text, kColumns - 4, kMost);
+  if (lines.empty()) return;
+  const auto at = [](size_t row) { return "\x1b[" + std::to_string(row) + ";1H  "; };
+  size_t row = kLastRow - lines.size() + 1;
+  std::string out = at(row - 2) + "New in this release";
+  for (const std::string& line : lines) out += at(row++) + line;
+  screen.Print(out + "\x1b[1;1H");
+}
+
 // Downloads the release's program to `target`. Empty if it arrived whole, otherwise what went wrong.
 std::string Download(const std::string& tag, const std::filesystem::path& target, Screen& screen) {
   std::string list;
@@ -351,6 +384,7 @@ void AskAndInstall(const std::filesystem::path& program) {
   const std::string tag = LatestTag();
   if (Compare(tag, HALO3_VERSION) <= 0) return;
   Screen screen;
+  PrintNew(tag, screen);
   screen.Print("\n  Halo 3: version " + tag + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
   if (!screen.Accepted()) return;
   const std::filesystem::path fresh = program.string() + ".new";

@@ -14,6 +14,10 @@ fail() { echo "release: $*" >&2; exit 1; }
 
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "no version in halo3/CMakeLists.txt"
 [ -s "$notes" ] || fail "no notes in $notes"
+# The updater shows the "## New" section: 1 to 20 items of one line each.
+new=$(sed -n '/^## New/,/^## /{/^## /d;/^$/d;p}' "$notes")
+[ -n "$new" ] && [ "$(wc -l <<< "$new")" -le 20 ] && ! grep -qvE '^- .{1,74}$' <<< "$new" ||
+    fail "the \"## New\" section of $notes must be 1 to 20 items of up to 74 characters"
 [ -s "$nro" ] || fail "$nro is not built"
 grep -qaF "You have v$version." "$nro" || fail "$nro is not version $version: build it again"
 git diff --quiet HEAD -- . ':!sdk' || fail "there are changes that are not committed"

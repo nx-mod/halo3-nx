@@ -36,6 +36,9 @@ int main(int argc, char** argv) {
   CHECK(Wanted("# auto_update = false\n"));
   CHECK(!Wanted("[halo3]\n auto_update=false # no\r\n"));
   CHECK(!Wanted("halo3.auto_update = false"));
+  const std::vector<std::string> lines = NewLines("- One\r\n\n- T\x1b[2Jwo\n- Three is long\n- Four\n- Five", 9, 4);
+  CHECK(lines == std::vector<std::string>({"- One", "- T[2Jwo", "- Three i", "- Four"}));
+  CHECK(NewLines("", 9, 4).empty());
   if (argc > 1) {  // the settings file that ships
     std::ifstream f(argv[1]);
     CHECK(Wanted(std::string(std::istreambuf_iterator<char>(f), {})));
