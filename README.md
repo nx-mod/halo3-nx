@@ -51,6 +51,7 @@ You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an
 2. Start `halo3.nro` with the full memory of a game: hold **R** while you start any installed game, and open it from the
    homebrew menu that appears. From the album it does not have enough memory. The easiest way is a
    **forwarder**, an icon on the home menu that opens `halo3.nro`: no holding **R**, and the game restarts itself after an update.
+   See [Forwarder](#forwarder).
 3. The first start copies the game out of the `.iso` into `game/`. It takes a while; the screen shows how far it is, and it
    goes on where it was if you stop it. Afterwards you can delete the `.iso`.
 
@@ -59,6 +60,15 @@ An `.iso` over 4 GB needs an **exFAT** card. On a FAT32 card, extract the disc o
 
 Only this version of the game works: title `4D5307E6`, media ID `699E0227`, a `default.xex` of 8,929,280 bytes. It is
 region-free.
+
+### Forwarder
+
+[sphaira](https://github.com/ITotalJustice/sphaira) is the preferred way to make one:
+
+1. Start the game once. It takes the small picture (64x64) from your copy of the game and saves it as `icon.jpg`, 256x256,
+   beside `halo3.nro`. It looks soft; any picture you like works too.
+2. In sphaira's homebrew menu choose `halo3.nro`, press **X** and pick **Install Forwarder**.
+3. Press **A** on the icon, choose **Local File** and pick `/switch/halo3-nx/icon.jpg`. Then install it.
 
 ### Shaders
 
