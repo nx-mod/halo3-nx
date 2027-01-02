@@ -4,14 +4,24 @@
 > [v0.1.0 release](https://github.com/nx-mod/halo3-nx/releases/tag/v0.1.0), built from the source at
 > [`6e13d03`](https://github.com/nx-mod/halo3-nx/tree/6e13d030eeb21eb6210b4aa3dce02dccbadfa0d2).
 
-Halo 3 (Xbox 360) running natively on the Nintendo Switch. It is not an emulator: the game's PowerPC code is
+Three Xbox 360 games running natively on the Nintendo Switch. They are not emulated: each game's PowerPC code is
 statically recompiled to C++ with [ReXGlue](https://github.com/rexglue/rexglue-sdk), and frames are drawn by a native
 deko3d renderer.
 
 > [!NOTE]
-> You need your own copy of the game. This repository contains no game data or game code.
+> You need your own copy of each game. This repository contains no game data or game code.
 
-## Status
+## The games
+
+| Game | Your disc | State |
+| --- | --- | --- |
+| [Halo 3](#halo-3) | Halo 3 | Playable, in progress: [download](https://github.com/nx-mod/halo3-nx/releases/latest) |
+| [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission, no download yet |
+| [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Being built for the first time, no download yet |
+
+Each is a program of its own. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
+
+## Halo 3
 
 In progress. The menu, cutscenes and levels are drawn, with sound, at the Xbox 360's own resolution (1152x640). The
 original runs at 30 frames/s. Measured with v1.0.3 in the first levels, as averages over 10 seconds:
@@ -25,7 +35,7 @@ It plays better overclocked.
 **To see the frame rate, press L + R + Up in the game**; the same buttons hide it. To have it on from the start, set
 `fps_overlay = true` in `halo3.toml`.
 
-The game never changes the console's clocks. Some effects are still missing or wrong. Open work is in [TODO.md](TODO.md).
+The game never changes the console's clocks. Some effects are still missing or wrong.
 
 ![The main menu](docs/images/menu.jpg)
 
@@ -35,7 +45,25 @@ The game never changes the console's clocks. Some effects are still missing or w
 
 ![Firing the assault rifle](docs/images/firing.jpg)
 
+## Halo 3: ODST
+
+Early, and already playing: the menu, the cutscenes and the first mission are drawn as they should be. In handheld, at the console's
+normal clocks, the first mission runs at about 20 frames/s, and the sound stutters. Online play and the updater are not in it yet.
+
+![The main menu of ODST](docs/images/odst-menu.jpg)
+
+![The streets of New Mombasa](docs/images/odst-streets.jpg)
+
+There is no download yet. To build it from your own disc 1: [docs/building.md](docs/building.md#the-other-games).
+
+## Halo 3: Mythic
+
+The second disc of ODST: Halo 3's multiplayer with all 24 maps. Its code is translated; it has not run on a console yet.
+Its 13 extra maps can also go into Halo 3, where Foundry has been tried: [how to add them](docs/dlc.md).
+
 ## Install
+
+This is for Halo 3, the only one with a download so far.
 
 You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an `.iso`, and about 7 GB free on the SD card
 (14 GB while the game is copied out of the `.iso`).
@@ -108,8 +136,8 @@ touched.
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 
-**Downloadable maps (DLC)** work: Foundry has been tried, the others not yet. They come from your own Halo 3: ODST second disc:
-[how to add them](docs/dlc.md).
+**Downloadable maps (DLC)** come from your own Halo 3: ODST second disc: [how to add them](docs/dlc.md). Foundry has been tried, the
+others not yet.
 
 ## Multiplayer
 
@@ -141,8 +169,8 @@ The account it makes is kept in `online/`, beside the game: do not share that fo
 
 | Folder | Contents |
 | --- | --- |
-| `halo3/` | The game: manifest, codegen fixes, hooks, graphics glue, CMake project |
-| `odst/`, `mythic/` | Halo 3: ODST, playable but rough, and its second disc, not tried yet; no downloads so far |
+| `halo3/` | Halo 3: manifest, codegen fixes, hooks, graphics glue, CMake project |
+| `odst/`, `mythic/` | The same for ODST and Mythic, which use the code of `halo3/src/` |
 | `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): [ReXGlue](https://github.com/rexglue/rexglue-sdk) + Horizon (Switch) layer + deko3d renderer |
 | `shaders/` | Xenos shader translator |
 | `tools/` | Codegen and build scripts |

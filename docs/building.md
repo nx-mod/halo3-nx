@@ -55,3 +55,15 @@ A build folder only works at the path it was made in: after moving the repositor
 ## 5. Copy it to the SD card
 
 `halo3/out/lto/halo3.nro` and `halo3/halo3.toml`, as the [README](../README.md#install) says.
+
+## The other games
+
+ODST and Mythic are built the same way, with `odst` or `mythic` for `halo3`, and `ODST_LTO` or `MYTHIC_LTO` for `HALO3_LTO`. They have
+no particle programs yet.
+
+| Game | Disc | `default.xex` |
+| --- | --- | --- |
+| `odst` | Halo 3: ODST, disc 1 | title `4D530877`, media ID `2299898F` |
+| `mythic` | Halo 3: ODST, disc 2 | title `4D5307E6`, media ID `00D91BBA` |
+
+On the SD card the program goes to `switch/odst-nx/` or `switch/mythic-nx/`, with the disc's files in `game/` or the `.iso` beside it.
