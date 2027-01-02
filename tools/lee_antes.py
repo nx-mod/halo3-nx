@@ -15,10 +15,11 @@ for f in sorted(glob.glob(gen+'/*_recomp.*.cpp')):
             cur=None;continue
         s=ln.strip()
         if not s or s.startswith('//') or s.startswith('PPC') or s.startswith('uint') or s.startswith('REX_FUNC_PROLOGUE'): continue
-        if s.startswith('REX_STORE') and re.search(r',\s*(r|f)\d+\.(u64|f64)\);$',s) and ('ctx.r1.' in s): continue  # guardado de prologo
+        # a prologue's saves (SDK 0.16 writes them as REX_STACK_STORE)
+        if re.match(r'REX_(STACK_)?STORE',s) and re.search(r',\s*(r|f)\d+\.(u64|f64)\);$',s) and ('ctx.r1.' in s): continue
         s2=re.sub(r'compare<[^>]*>\([^;]*,\s*xer\)','',s)
         s2=re.sub(r'cr\d\.so = xer\.so;','',s2)
-        mc=re.match(r'^(cr[0-7])\.compare',s)
+        mc=re.match(r'^(cr[0-7])\.[cC]ompare',s)
         if mc:
             for r in tok.findall(re.sub(r',\s*xer\)',')',s[len(mc.group(1)):])):
                 if r not in written and r not in bad: bad[r]=s[:100]
