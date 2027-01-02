@@ -83,6 +83,19 @@ the next time. Do not delete `cache/`. After an update the shaders may be made a
 The Xbox 360 controller's, with its triggers on **ZL** and **ZR**, its bumpers on **L** and **R**, Start on **+** and Back on
 **-**. **L + R + Up** shows or hides the frame rate.
 
+### Built-in windows
+
+Hold **L + R** and press:
+
+| Button | Opens |
+| --- | --- |
+| Up | The frame rate |
+| Right | Settings |
+| Down | The log |
+| Left | Achievements |
+
+The same buttons close it again.
+
 ### Settings and updates
 
 `halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
