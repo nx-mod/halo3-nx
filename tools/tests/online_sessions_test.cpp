@@ -101,8 +101,8 @@ int main(int argc, char** argv) {
   Store(kContexts, 0x8001), Store(kContexts + 4, 3);
   CHECK(Call(0x1C, {0, 0, 10, 1u << 16 | 1, kProperties, kContexts, 0x1000, kOut, 1}) == 0 && Load(kOut) == 0);
 
-  CHECK(Call(0x18, {kObject, 0x1F, 8, 0}) == 0);
-  CHECK(Call(0x1D, {kObject, 0x1000, kOut, 0, 0, 0}) == 0 && Load(kOut + 16) == 8);
+  CHECK(Call(0x18, {kObject, 0x1F, 8, 3}) == 0);
+  CHECK(Call(0x1D, {kObject, 0x1000, kOut, 0, 0, 0}) == 0 && Load(kOut + 16) == 8 && Load(kOut + 20) == 3);
   CHECK(Call(0x1A, {kObject, 0, Load(kNonce), Load(kNonce + 4), 0, 0x1000, kOut}) == 0);
   fprintf(stderr, "sessions| %u consoles before the match\n", Load(kOut));
   CHECK(Load(kOut) >= 1 && Load(kOut + 4) == kOut + 8);

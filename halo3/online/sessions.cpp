@@ -307,7 +307,7 @@ u32 Modify(const Be<u32>* a, u32 overlapped) {
   if (!s) return Finish(overlapped, kInvalidHandle);
   s->flags = (s->flags & ~kModifiers) | (a[1] & kModifiers);
   s->max_public = a[2];
-  s->max_private = a[3] >> 16;  // 16 bits and a hole
+  s->max_private = a[3];
   const Session copy = *s;
   lock.unlock();
   if (!copy.IsHost()) return Finish(overlapped, kSuccess);
