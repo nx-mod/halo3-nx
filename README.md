@@ -111,8 +111,8 @@ online_server = "https://..."   # the address of a Halo 3 Reloaded server
 ```
 
 Your name there is your **service tag**: choose it in the game's settings. Everyone sees it; if another player has it, yours gets
-a number. Each tag has its own account and ranks: change the tag and, from the next start, you play on another account. Change it
-back and the old one returns.
+a number. Each tag has its own account and ranks. A new tag is your name at once; its account and ranks count from the next start.
+Change it back and the old ones return.
 
 **Going online on a console with custom firmware can get it banned by Nintendo.** That is your risk to take.
 The account it makes is kept in `online/`, beside the game: do not share that folder.

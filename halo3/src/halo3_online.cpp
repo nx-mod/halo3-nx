@@ -24,6 +24,7 @@
 #include "../online/guest.h"
 #include "../online/host.h"
 #include "../online/network.h"
+#include "../online/service_tag.h"
 #include "../online/sessions.h"
 #include "halo3_settings.h"
 #include "halo3_update_roots.h"
@@ -65,40 +66,54 @@ void RequestSignIn() {
   port_live_post([](const void*) { port_live_startup(); }, &nothing, sizeof(nothing));
 }
 
-// The name online is the service tag the player has chosen in the game. The title has it once it has loaded the player's
-// profile; the last one is kept in a file, to sign in at the start. Each tag has an account, with its own ranks: a new tag
-// signs in to another one, from the next start.
+constexpr u32 kSignInChanged = 0x0000000A;      // XN_SYS_SIGNINCHANGED
+
+// The name online is the service tag the player has chosen in the game; the last one is kept in a file, to sign in at the
+// start. Each tag has an account, with its own ranks. A new tag is the name at once, but its account is used from the next
+// start: a player whose XUID changes makes the game load the profile again, and lose what it has not saved.
 constexpr u32 kServiceTag = 0x831401E8 + 8 + 240;  // of the first player: 4 characters of 16 bits (the title's sub_8247D3C0)
+
+TagWatch g_tags;
+std::atomic<u64> g_new_tag{0};  // another than the one of the account in use: its characters
 
 std::filesystem::path TagFile() { return std::filesystem::path(g_data) / "service_tag.txt"; }
 
-void WatchServiceTag(u32 now) {
-  static std::mutex mutex;
-  static std::string last, kept = g_name;
-  static u32 since = 0;
-  const std::unique_lock lock(mutex, std::try_to_lock);
-  if (!lock) return;
+// What the title has there; nothing if the server would not take it as a name.
+std::string TitleTag() {
   std::string tag;
   for (u32 i = 0; i < 4; ++i) {
     const u32 c = *At<Be<rex::u16>>(kServiceTag + i * 2);
     if (!c) break;
-    if (c > 0x7F || !std::isalnum(int(c))) return;  // no name the server takes
+    if (c > 0x7F || !std::isalnum(int(c))) return {};
     tag += char(c);
   }
-  if (tag != last) last = tag, since = now;
-  if (tag.empty() || tag == kept || now - since < 3000) return;  // not while a profile is being loaded
-  kept = tag;
+  return tag;
+}
+
+std::string Name() {
+  char tag[sizeof(u64) + 1] = {};
+  const u64 value = g_new_tag.load();
+  std::memcpy(tag, &value, sizeof(value));
+  return tag[0] ? tag : port_live_gamertag();
+}
+
+void WatchServiceTag(u32 now) {
+  const std::string tag = TitleTag();
+  if (!g_tags.Update(tag, now)) return;
   std::ofstream(TagFile(), std::ios::trunc) << tag;
   if (!g_name[0]) {
     std::strncpy(g_name, tag.c_str(), sizeof(g_name) - 1);
     REXLOG_INFO("[online] name: the service tag, {}", tag);
     RequestSignIn();
-  } else {
-    REXLOG_INFO("[online] the service tag is now {}: its own account online, from the next start", tag);
+    return;
   }
+  u64 value = 0;
+  if (tag != g_name) std::memcpy(&value, tag.data(), tag.size());
+  g_new_tag = value;
+  REXLOG_INFO("[online] the name is now {}{}", tag, value ? ": its own account from the next start" : "");
+  rex::xam::CurrentTitle().notifier.BroadcastNotification(kSignInChanged, 1);  // the title asks for the name again
 }
 
-constexpr u32 kSignInChanged = 0x0000000A;      // XN_SYS_SIGNINCHANGED
 constexpr u32 kConnectionChanged = 0x02000001;  // XN_LIVE_CONNECTIONCHANGED
 constexpr u32 kConnected = 0x001510F0, kDisconnected = 0x001510F1;
 
@@ -312,7 +327,7 @@ Replacement g_calls[] = {
        info->flags = 1;  // of Xbox Live
        info->state = 2;
        if (!(flags & 2)) info->xuid = port_live_xuid();
-       std::strncpy(info->name, port_live_gamertag(), sizeof(info->name) - 1);
+       std::strncpy(info->name, Name().c_str(), sizeof(info->name) - 1);
      },
      nullptr},
     {"__imp__XamUserGetName",
@@ -320,7 +335,7 @@ Replacement g_calls[] = {
        char* const to = At<char>(R(4));
        const u32 size = R(5);
        if (R(3) == 0 && to && size && SignedIn()) {
-         std::strncpy(to, port_live_gamertag(), size);
+         std::strncpy(to, Name().c_str(), size);
          to[size - 1] = 0;
          ctx.r3.u64 = 0;
        } else {
@@ -426,6 +441,7 @@ void Start() {
   g_data = folder.string();
   if (ec || !OpenSockets()) return;
   std::ifstream(TagFile()).get(g_name, 5);
+  g_tags.Keep(g_name);
 
   halo3_online_config config{};
   config.server = g_server.c_str();
@@ -474,3 +490,12 @@ void Stop() {
 bool Running() { return g_running; }
 
 }  // namespace halo3::online
+
+// The title makes a service tag up (to r3), for a profile that is not loaded or one whose tag was refused.
+REX_EXTERN(__imp__sub_8247D988);
+REX_HOOK_RAW(sub_8247D988) {
+  using namespace halo3::online;
+  const bool first = ctx.r3.u32 == kServiceTag;
+  __imp__sub_8247D988(ctx, base);
+  if (first) g_tags.MadeUp(TitleTag());
+}

@@ -67,9 +67,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - On a console (2027-01-02, v1.0.4): signing in, the service tag as the name, the playlists (still there after 10 minutes), making
   a lobby and searching work. Every search found 0 games: the server does not show lobbies with bots to other ports. No match
   has been played.
-- **The name at the start**: for some seconds the game has a random service tag, before the player's profile is loaded. The first
-  time it can sign in with that one, and make an account nobody uses: to wait for the profile.
-- **A new service tag** counts from the next start: to change the account at once when the player is in no session.
+- **The service tag**, not built yet: one the game made up is no longer taken for the player's (`halo3/online/service_tag.h`), and a
+  new one is the name at once. Its account waits for the next start: a new XUID makes the game load the profile again. Needs
+  `tools/codegen.sh`. To check: the name in the matchmaking lobby after a change.
 - **Next on the console**: two players in a private custom game, then whether ranks are kept after a match.
 - **Matches with PC players**: what the two games send each other now has the same byte order (`halo3/online/byte_order.h`,
   hooks in `halo3_byte_order.cpp`, which need `tools/codegen.sh`). Checked against the game's code by
