@@ -18,7 +18,7 @@ So a longer wait helps: others have to be in the **same playlist** at the **same
 | Population | Players in that playlist, from a file on the server; it can be old |
 | Games Found: 0 | The server gave no lobby that you can join |
 | Playlist not available | The playlists have not loaded: go back and try again |
-| All downloadable maps needed | The playlist uses maps that are not on the disc, and this port cannot install them yet. The game may still let you search; what happens then is not known, so others are the better choice |
+| All downloadable maps needed | The playlist uses some of the 13 maps that are not on the Halo 3 disc, but on ODST's second disc. This port cannot install them yet; the game may still let you search |
 | Sign in to Xbox LIVE | Not connected: check `online` and `online_server` |
 
 ## Why you may see players and not meet them

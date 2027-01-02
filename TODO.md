@@ -72,9 +72,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - **The service tag**, not built yet: one the game made up is no longer taken for the player's (`halo3/online/service_tag.h`), and a
   new one is the name at once. Its account waits for the next start: a new XUID makes the game load the profile again. Needs
   `tools/codegen.sh`. To check: the name in the matchmaking lobby after a change.
-- **Extra maps**, never tried. The SDK lists downloaded packages once unpacked into folders (`src/xam/content_manager.cpp`), but
-  nothing here unpacks or installs them on the Switch. The Mythic disc has an executable of its own, and this port is translated from
-  the normal disc's: using it means taking only its maps, if the game can be made to list them.
+- **Extra maps**, missing: Halo 3: ODST's second disc (Halo 3: Mythic) has the 13 downloadable ones. Halo 3 Reloaded plays them with the
+  normal disc's game: to do the same. The SDK already lists packages unpacked into folders (`src/xam/content_manager.cpp`); nothing here
+  installs them.
 - **Next on the console**: two players in a private custom game, then whether ranks are kept after a match.
 - **Matches with PC players**: what the two games send each other now has the same byte order (`halo3/online/byte_order.h`,
   hooks in `halo3_byte_order.cpp`, which need `tools/codegen.sh`). Checked against the game's code by
