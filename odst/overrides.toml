@@ -1,0 +1,86 @@
+# Halo 3: ODST: what the codegen must be told. Each entry has its twin, and its full story, in halo3/overrides.toml;
+# tools/map_addresses.py found most of these addresses from there.
+#
+# Loose keys go above the first [table].
+
+# Registers as C++ locals (docs/toolchain.md).
+cr_as_local = true
+non_volatile_as_local = true
+xer_as_local = true
+ctr_as_local = true
+
+# The XDK's setjmp and longjmp.
+setjmp_address = 0x8273F8A0
+longjmp_address = 0x8273F460
+
+[vector_math]
+vmsum3fp128 = "fast"
+vmsum4fp128 = "fast"
+fres = "exact"
+
+[functions]
+# Reached only by a tail call.
+"0x82714C80" = {}
+"0x825E0330" = {}   # from b at 0x825DE508: SwitchToFiber's body, unused once hooked ([shim])
+
+# Pieces that read registers before writing them: with those registers as locals they would read zeros.
+"0xvefpr_14" = { share_registers = true }
+"0xvefpr_15" = { share_registers = true }
+"0xvefpr_16" = { share_registers = true }
+"0xvefpr_17" = { share_registers = true }
+"0xvefpr_18" = { share_registers = true }
+"0xvefpr_19" = { share_registers = true }
+"0xvefpr_20" = { share_registers = true }
+"0xvefpr_21" = { share_registers = true }
+"0xvefpr_22" = { share_registers = true }
+"0xvefpr_23" = { share_registers = true }
+"0xvefpr_24" = { share_registers = true }
+"0xvefpr_25" = { share_registers = true }
+"0xvefpr_26" = { share_registers = true }
+"0xvefpr_27" = { share_registers = true }
+"0xvefpr_28" = { share_registers = true }
+"0xvefpr_29" = { share_registers = true }
+"0xvefpr_30" = { share_registers = true }
+"0xvefpr_31" = { share_registers = true }
+"0x825C3D78" = { share_registers = true }
+"0x825DEFB0" = { share_registers = true }
+"0x825DF340" = { share_registers = true }
+"0x825CD080" = { share_registers = true }
+"0x825CC818" = { share_registers = true }
+"0x825D6B60" = { share_registers = true }
+"0x825D75F0" = { share_registers = true }
+# v92 is an argument here.
+"0x826B91F8" = { share_registers = true }
+"0x826BB320" = { share_registers = true }
+"0x826BDA98" = { share_registers = true }
+"0x826B8B08" = { share_registers = true }
+"0x826AF9E8" = { share_registers = true }
+"0x826AFD00" = { share_registers = true }
+"0x826B0100" = { share_registers = true }
+
+[shim]
+# XAPI's fiber functions, all five together.
+ConvertThreadToFiber = 0x825DE2E8
+ConvertFiberToThread = 0x825DE378
+CreateFiber = 0x825DE3C8
+DeleteFiber = 0x825DE4A8
+SwitchToFiber = 0x825DE508         # b 0x825E0330, the register save
+# The C library's copies and fills, run natively.
+memmove = 0x825CDB10
+memset = 0x825CE040
+XMemCpy = 0x8214D538
+
+# A worker thread's wait for work, which spins without resting.
+[[midasm_hook]]
+address = 0x82300DA8
+name = "Halo3WorkerPollYield"
+
+# Direct3D's fence check.
+[[midasm_hook]]
+address = 0x825E1938
+name = "Halo3FenceSpinYield"
+
+# XAudio's spin barrier.
+[[midasm_hook]]
+address = 0x82710B64
+name = "Halo3AudioBarrierYield"

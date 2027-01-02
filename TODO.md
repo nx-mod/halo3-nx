@@ -86,9 +86,11 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 
 ## Other games
 
-- **Halo 3: ODST** (`odst/`), built as its own game beside `halo3/`, with the same SDK and renderer. First its disc's `default.xex`, to
-  translate; the functions hooked by address must be found again in it. Its second disc, Mythic, needs no game of its own: Halo 3 with
-  the extra maps is the same ([docs/dlc.md](docs/dlc.md)).
+- **Halo 3: ODST** (`odst/`), its own game beside `halo3/`, with the same SDK and renderer. Its code is translated and the program
+  passes a syntax check; it has never been built or run. Left for later: online play, the updater, and Halo 3's faster byte order,
+  mixer and map unpacking (`halo3/src/halo3_byte_order.cpp`, `halo3_mixer.cpp`, `halo3_unpack.cpp`), whose functions must be found in
+  ODST's code. `tools/map_addresses.py` did not find the mixing loop or the unpacking.
+- **Mythic**, ODST's second disc, needs no game of its own: Halo 3 with the extra maps is the same ([docs/dlc.md](docs/dlc.md)).
 
 ## For players
 
