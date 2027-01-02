@@ -117,6 +117,7 @@ enum : u32 {
   kAlreadyRegistered = PORT_LAN_WSAEALREADY,
 };
 enum : u32 { kHost = 0x01, kModifiers = 0xF00, kNobody = 0xFF, kPrivateSlot = 0x01 };
+enum : u32 { kPresence = 0x002, kMatchmaking = 0x008, kInvitesDisabled = 0x100 };
 enum : u32 { kLobby = 0, kInGame = 2 };
 constexpr u32 kUsers = 4, kCapacity = 32, kViews = 16, kStats = 128, kTerms = 32, kFound = 50;
 
@@ -141,6 +142,8 @@ struct Session {
 std::mutex g_mutex;
 std::array<Session, 8> g_sessions;
 Title g_title;
+bool g_open = false;   // OpenLobby
+u32 g_open_name = 0;
 
 Session* Find(u32 object) {
   for (Session& s : g_sessions) {
@@ -227,6 +230,18 @@ UserData Convert(const port_live_property& from) {
   return to;
 }
 
+// A lobby of players, not one the title made to find others for a playlist.
+bool IsPlayersLobby(const Session& s) { return s.object && (s.flags & kPresence) && !(s.flags & kMatchmaking); }
+
+// On the client's thread, after the server has heard of the session or of a change to it.
+void TellOpen(const Session& s) {
+  std::unique_lock lock(g_mutex);
+  const bool open = g_open;
+  const u32 name = g_open_name;
+  lock.unlock();
+  if (open && s.IsHost() && IsPlayersLobby(s)) port_live_lobby_open(s.info.id, s.flags, true, name);
+}
+
 // ---- the calls ----
 
 u32 Create(const Be<u32>* a, u32 overlapped) {
@@ -266,8 +281,10 @@ u32 Create(const Be<u32>* a, u32 overlapped) {
   return Post(overlapped, false, [copy]() -> Answer {
     if (!port_live_signed_in()) port_live_startup();
     if (!port_live_signed_in()) return {};
-    return {Checked(port_live_session_create(copy.info.id, copy.flags, copy.user, port_live_xuid(), copy.info.host,
-                                             copy.info.key, copy.max_public, copy.max_private))};
+    const u32 result = Checked(port_live_session_create(copy.info.id, copy.flags, copy.user, port_live_xuid(), copy.info.host,
+                                                        copy.info.key, copy.max_public, copy.max_private));
+    TellOpen(copy);
+    return {result};
   });
 }
 
@@ -312,7 +329,9 @@ u32 Modify(const Be<u32>* a, u32 overlapped) {
   lock.unlock();
   if (!copy.IsHost()) return Finish(overlapped, kSuccess);
   return Post(overlapped, false, [copy]() -> Answer {
-    return {Checked(port_live_session_modify(copy.info.id, copy.flags, copy.max_public, copy.max_private))};
+    const u32 result = Checked(port_live_session_modify(copy.info.id, copy.flags, copy.max_public, copy.max_private));
+    TellOpen(copy);
+    return {result};
   });
 }
 
@@ -665,6 +684,35 @@ u32 ReadStats(const Be<u32>* a, u32 overlapped) {
 }  // namespace
 
 void SetTitle(const Title& title) { g_title = title; }
+
+bool CurrentLobby(Lobby* lobby) {
+  std::scoped_lock lock(g_mutex);
+  for (const Session& s : g_sessions) {
+    if (!s.object || !(s.flags & kPresence) || (s.flags & kInvitesDisabled)) continue;
+    std::memcpy(lobby->session, &s.info, sizeof(lobby->session));
+    lobby->host = s.IsHost();
+    return true;
+  }
+  return false;
+}
+
+void OpenLobby(bool open, const char* name) {
+  u32 characters = 0;
+  for (int i = 0; i < 4; ++i) characters = characters << 8 | u8(*name ? *name++ : 0);
+  std::unique_lock lock(g_mutex);
+  g_open = open;
+  g_open_name = characters;
+  const auto sessions = g_sessions;
+  lock.unlock();
+  for (const Session& s : sessions) {
+    if (s.IsHost() && IsPlayersLobby(s)) port_live_lobby_open(s.info.id, s.flags, open, characters);
+  }
+}
+
+bool IsLobbyOpen() {
+  std::scoped_lock lock(g_mutex);
+  return g_open;
+}
 
 bool SessionMessage(u32 message, u32 buffer, u32 overlapped, u32* result) {
   const auto* const a = At<Be<u32>>(buffer);

@@ -21,4 +21,16 @@ void SetTitle(const Title& title);
 // overlapped, or the result without one.
 bool SessionMessage(uint32_t message, uint32_t buffer, uint32_t overlapped, uint32_t* result);
 
+// The lobby the player is in, as the title keeps it (XSESSION_INFO): the session friends can be invited to.
+struct Lobby {
+  uint8_t session[60];
+  bool host;
+};
+bool CurrentLobby(Lobby* lobby);
+
+// Whether the lobbies this console hosts are open to everybody on this port, under this name (the player's service tag).
+// Off at each start. Tells the server about the one there is now, and waits for it: not on the title's threads.
+void OpenLobby(bool open, const char* name);
+bool IsLobbyOpen();
+
 }  // namespace halo3::online

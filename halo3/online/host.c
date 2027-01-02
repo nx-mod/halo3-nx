@@ -746,18 +746,6 @@ int guide_toast_post(int kind, const char *title, const char *text, const char *
 // ---- what this port does not have ----
 
 void port_achievements_sync(unsigned int user_index) { (void)user_index; }
-int port_invite_current_lobby(port_invite_lobby *lobby, const char **why)
-{
-    (void)lobby;
-    if (why)
-        *why = "";
-    return 0;
-}
-int port_invite_received(const port_invite *invite)
-{
-    (void)invite;
-    return 0;
-}
 void port_portmap_request(unsigned short port) { (void)port; }  // opening the player's router is theirs to decide
 int port_portmap_status(unsigned int *ip, unsigned short *port)
 {

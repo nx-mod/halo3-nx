@@ -46,7 +46,9 @@ extern "C" {
 #define PORT_INVITE_ID 40u           // a Live invite's id, NUL included
 #define PORT_INVITE_CODE_MAX 180u    // a lobby code's characters, NUL included (the longest, a Live lobby's: 178)
 #define PORT_INVITE_INBOX 8u         // invites kept (the newest)
+#ifndef PORT_INVITE_TITLE_ID
 #define PORT_INVITE_TITLE_ID 0x4D5307E6ul
+#endif
 
 // The game's e_network_session_class of a lobby.
 enum port_invite_class {

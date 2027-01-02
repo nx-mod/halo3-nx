@@ -13,15 +13,15 @@ trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
 for f in "$online"/reloaded/online/{lan,live}.c "$online/host.c" "$here"/online_{test,name_test}.c; do
   gcc -std=gnu17 -O1 -g -I"$online" -include "$online/prelude.h" -c "$f" -o "$work/$(basename "$f").o"
 done
-for f in "$online"/{sessions,network}.cpp "$here"/online_{sessions,network}_test.cpp; do
+for f in "$online"/{sessions,network,invites}.cpp "$here"/online_{sessions,network}_test.cpp; do
   g++ -std=c++23 -O1 -g -Wall -Wextra -Wno-missing-field-initializers -I"$online" -c "$f" -o "$work/$(basename "$f").o" &
 done
 wait
-client="$work/lan.c.o $work/live.c.o $work/host.c.o"
-gcc "$work/online_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_test"
-gcc "$work/online_name_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_name_test"
-g++ "$work/online_sessions_test.cpp.o" "$work/sessions.cpp.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_sessions_test"
-g++ "$work"/{online_network_test,sessions,network}.cpp.o $client -lssl -lcrypto -lpthread -lm -o "$work/online_network_test"
+client="$work/lan.c.o $work/live.c.o $work/host.c.o $work/invites.cpp.o $work/sessions.cpp.o"
+g++ "$work/online_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_test"
+g++ "$work/online_name_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_name_test"
+g++ "$work/online_sessions_test.cpp.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_sessions_test"
+g++ "$work"/{online_network_test,network}.cpp.o $client -lssl -lcrypto -lpthread -lm -o "$work/online_network_test"
 
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=localhost \
   -addext subjectAltName=DNS:localhost,IP:127.0.0.1 -keyout "$work/key.pem" -out "$work/cert.pem" 2>/dev/null
@@ -36,7 +36,7 @@ run() { timeout 90 "$work/online_test" "$1" https://localhost:18443 "$work/cert.
 run host 13074 & host=$!
 pids+=($host)
 good=0
-net() { timeout 60 "$work/online_network_test" "$1" https://localhost:18443 "$work/cert.pem" "$work/net-$1" "$2" "$work/net"; }
+net() { timeout 75 "$work/online_network_test" "$1" https://localhost:18443 "$work/cert.pem" "$work/net-$1" "$2" "$work/net"; }
 net host 13104 & net_host=$!
 pids+=($net_host)
 net join 13114 & net_join=$!

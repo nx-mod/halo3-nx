@@ -26,7 +26,16 @@ extern double strtod(const char *, char **);
 #define PORT_LIVE_NET_VERSION 1
 #endif
 
-#define LIVE_TITLE_ID "4D5307E6"
+// halo3-nx: another game can use this client too (../../prelude.h); each has its own lobbies on the server.
+#ifndef PORT_LIVE_TITLE
+#define PORT_LIVE_TITLE 4D5307E6
+#endif
+#define LIVE_TITLE_TEXT_(title) #title
+#define LIVE_TITLE_TEXT(title) LIVE_TITLE_TEXT_(title)
+#define LIVE_TITLE_NUMBER_(title) 0x##title##u
+#define LIVE_TITLE_NUMBER(title) LIVE_TITLE_NUMBER_(title)
+#define LIVE_TITLE_ID LIVE_TITLE_TEXT(PORT_LIVE_TITLE)
+#define LIVE_TITLE LIVE_TITLE_NUMBER(PORT_LIVE_TITLE)
 #define LIVE_MAX_TCP_SOCKETS 64
 #define LIVE_MAX_LSP_SERVERS 16
 #define LIVE_MAX_USER_PROPS 32
@@ -1394,6 +1403,9 @@ static int live_http_request_raw(const char *method, const char *path, const voi
     sb_str(&h, "; net=");
     sb_u64(&h, PORT_LIVE_NET_VERSION);
     sb_str(&h, "\r\nAccept: application/json\r\n");
+#ifdef PORT_LIVE_USER_AGENT
+    sb_str(&h, "User-Agent: " PORT_LIVE_USER_AGENT "\r\n"); // halo3-nx: how the server knows a game of ODST's
+#endif
     if (token != 0 && token[0] != 0) {
         sb_str(&h, "Authorization: Bearer ");
         sb_str(&h, token);
@@ -3020,7 +3032,7 @@ void port_live_finish_signin(unsigned int user_index)
             g_live.title_servers_refreshing = 1;
         live_host_unlock();
         if (prefetch) {
-            const u32 title = 0x4D5307E6u;
+            const u32 title = LIVE_TITLE;
             port_live_post(title_servers_refresh_job, &title, sizeof(title));
         }
     }
@@ -3615,8 +3627,8 @@ PORT_MS_ABI int port_live_fetch_title_servers(u32 title_id, port_live_title_serv
     if (!port_live_enabled())
         return -1;
     if (title_id == 0)
-        title_id = 0x4D5307E6u;
-    if (title_id != 0x4D5307E6u)
+        title_id = LIVE_TITLE;
+    if (title_id != LIVE_TITLE)
         return fetch_title_servers(title_id, out, capacity, count_out);
     for (int attempt = 0; attempt < 2; attempt++) {
         live_host_lock();
@@ -4801,6 +4813,93 @@ static int session_lookup(const u8 xnkid[8], port_live_search_result *result_out
 PORT_MS_ABI int port_live_session_search_by_id(const u8 xnkid[8], port_live_search_result *result_out, int *found_out)
 {
     return session_lookup(xnkid, result_out, found_out, 0);
+}
+
+// ---- halo3-nx: a lobby anybody on this port can find and join, when its host wants that ----
+//
+// The server's search finds only matchmaking lobbies (flag 8) that answer probes, and by their playlist when one is asked
+// for: a number no playlist has keeps these from the games' own searches, and the others out of this one.
+#define LIVE_PLAYLIST_PROPERTY 0x10000015u
+#define LIVE_OPEN_LOBBY 0x4E58
+#define LIVE_OPEN_NAME_ID "1000F0F0" // the next, as the server writes it
+#define LIVE_OPEN_NAME_PROPERTY 0x1000F0F0u // the host's service tag: four characters, the first in the high byte
+
+PORT_MS_ABI int port_live_lobby_open(const u8 xnkid[8], u32 flags, int open, u32 name)
+{
+    if (!port_live_signed_in())
+        return -1;
+    char path[128], body[320];
+    sbuf p, b;
+    if (open) {
+        sb_init(&p, path, sizeof(path));
+        sb_str(&p, "/xlive/v1/titles/" LIVE_TITLE_ID "/sessions/");
+        sb_hex_bytes(&p, xnkid, 8);
+        sb_str(&p, "/properties");
+        port_live_property props[2];
+        __builtin_memset(props, 0, sizeof(props));
+        props[0].id = LIVE_PLAYLIST_PROPERTY;
+        props[0].type = PORT_LIVE_PROP_INT32;
+        props[0].int_val = LIVE_OPEN_LOBBY;
+        props[1].id = LIVE_OPEN_NAME_PROPERTY;
+        props[1].type = PORT_LIVE_PROP_INT32;
+        props[1].int_val = (int)name;
+        sb_init(&b, body, sizeof(body));
+        sb_char(&b, '{');
+        append_props_and_ctxs_json(&b, props, 2, 0, 0);
+        sb_char(&b, '}');
+        const int status = session_request_with_retry("POST", path, body, 0, 0);
+        if (status < 200 || status >= 300)
+            return -1;
+    }
+    sb_init(&p, path, sizeof(path));
+    sb_str(&p, "/xlive/v1/titles/" LIVE_TITLE_ID "/sessions/");
+    sb_hex_bytes(&p, xnkid, 8);
+    sb_str(&p, "/modify");
+    sb_init(&b, body, sizeof(body));
+    sb_str(&b, "{\"flags\":");
+    sb_u64(&b, open ? flags | 8u : flags);
+    sb_str(&b, open ? ",\"qosEnabled\":true}" : ",\"qosEnabled\":false}");
+    const int status = session_request_with_retry("POST", path, body, 0, 0);
+    return status >= 200 && status < 300 ? 0 : -1;
+}
+
+PORT_MS_ABI int port_live_open_lobbies(port_live_search_result *out, u32 *names, u32 capacity, u32 *count_out)
+{
+    port_live_property want;
+    __builtin_memset(&want, 0, sizeof(want));
+    want.id = LIVE_PLAYLIST_PROPERTY;
+    want.type = PORT_LIVE_PROP_INT32;
+    want.int_val = LIVE_OPEN_LOBBY;
+    if (port_live_session_search(0, capacity, 1, port_live_xuid(), &want, 1, 0, 0, out, capacity, count_out) != 0)
+        return -1;
+    char *resp = (char *)lan_host_pages_alloc(LIVE_RESP_BUF_SIZE);
+    if (!resp)
+        return -1;
+    for (u32 i = 0; i < *count_out; i++) {
+        char path[128];
+        sbuf p;
+        sb_init(&p, path, sizeof(path));
+        sb_str(&p, "/xlive/v1/titles/" LIVE_TITLE_ID "/sessions/");
+        sb_hex_bytes(&p, out[i].xnkid, 8);
+        names[i] = 0;
+        if (live_http_request("GET", path, 0, resp, LIVE_RESP_BUF_SIZE) != 200)
+            continue;
+        const char *list = json_find_key(resp, "properties");
+        if (list == 0 || *(list = skip_ws(list)) != '[')
+            continue;
+        for (list = skip_ws(list + 1); *list == '{';) {
+            char id[16] = { 0 };
+            const char *v = json_find_key(list, "id");
+            if (v != 0 && json_read_string(v, id, sizeof(id)) && __builtin_strcmp(id, LIVE_OPEN_NAME_ID) == 0 &&
+                (v = json_find_key(list, "value")) != 0)
+                json_read_uint(v, &names[i]);
+            list = skip_ws(json_skip_value(list));
+            if (*list == ',')
+                list = skip_ws(list + 1);
+        }
+    }
+    lan_host_pages_free(resp, LIVE_RESP_BUF_SIZE);
+    return 0;
 }
 
 // ---- friends & game invites (invite.h's Live channel) ----

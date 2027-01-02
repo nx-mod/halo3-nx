@@ -23,9 +23,11 @@
 
 #include "../online/guest.h"
 #include "../online/host.h"
+#include "../online/invites.h"
 #include "../online/network.h"
 #include "../online/service_tag.h"
 #include "../online/sessions.h"
+#include "halo3_online_window.h"
 #include "halo3_settings.h"
 #include "halo3_update_roots.h"
 #include "kernel/xam/forward.h"
@@ -51,6 +53,7 @@ using rex::u8;
 bool g_running = false;
 std::string g_server, g_data;
 char g_name[16];  // the player's service tag, once it is known
+Game g_game{};
 
 template <typename T>
 T* At(u32 address) {
@@ -71,7 +74,7 @@ constexpr u32 kSignInChanged = 0x0000000A;      // XN_SYS_SIGNINCHANGED
 // The name online is the service tag the player has chosen in the game; the last one is kept in a file, to sign in at the
 // start. Each tag has an account, with its own ranks. A new tag is the name at once, but its account is used from the next
 // start: a player whose XUID changes makes the game load the profile again, and lose what it has not saved.
-constexpr u32 kServiceTag = 0x831401E8 + 8 + 240;  // of the first player: 4 characters of 16 bits (the title's sub_8247D3C0)
+constexpr int kTagLength = 4;
 
 TagWatch g_tags;
 std::atomic<u64> g_new_tag{0};  // another than the one of the account in use: its characters
@@ -81,8 +84,8 @@ std::filesystem::path TagFile() { return std::filesystem::path(g_data) / "servic
 // What the title has there; nothing if the server would not take it as a name.
 std::string TitleTag() {
   std::string tag;
-  for (u32 i = 0; i < 4; ++i) {
-    const u32 c = *At<Be<rex::u16>>(kServiceTag + i * 2);
+  for (u32 i = 0; i < kTagLength; ++i) {
+    const u32 c = *At<Be<rex::u16>>(g_game.service_tag + i * 2);
     if (!c) break;
     if (c > 0x7F || !std::isalnum(int(c))) return {};
     tag += char(c);
@@ -117,14 +120,12 @@ void WatchServiceTag(u32 now) {
 constexpr u32 kConnectionChanged = 0x02000001;  // XN_LIVE_CONNECTIONCHANGED
 constexpr u32 kConnected = 0x001510F0, kDisconnected = 0x001510F1;
 
-// The title's own "connected to Live" (read by its sub_8208A9D8: without it, matchmaking asks to sign in). Only the message
+// The title's own "connected to Live" (without it, matchmaking asks to sign in). Only the message
 // above sets it, and each stop of its network layer clears it: a message sent before the title listens, or before it starts
 // that layer again, is lost. So it is sent again until the title has it.
-constexpr u32 kTitleConnected = 0x828086B6, kTitleNetworkStarted = 0x82809DF1;
-
 void KeepConnected(u32 now) {
   static std::atomic<u32> last{0}, times{0};
-  if (!*At<u8>(kTitleNetworkStarted) || *At<u8>(kTitleConnected) || now - last.load() < 1000) return;
+  if (!*At<u8>(g_game.network_started) || *At<u8>(g_game.connected) || now - last.load() < 1000) return;
   last = now;
   if (const u32 n = ++times; n <= 20) REXLOG_INFO("[online] telling the game that it is connected ({})", n);
   rex::xam::CurrentTitle().notifier.BroadcastNotification(kConnectionChanged, kConnected);
@@ -176,6 +177,16 @@ struct Replacement {
 
 extern Replacement g_calls[];
 enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege, kEnumerator };
+
+constexpr u32 kLiveBase = 0xFC;
+constexpr u32 kInviteAccepted = 0x02000002;    // XN_LIVE_INVITE_ACCEPTED, with the player's index
+constexpr u32 kGetAcceptedInfo = 0x00058023;  // XInviteGetAcceptedInfo
+
+// The arguments of a call to Live's part of the system: 32 at most, of 16 bytes, the value in the second half.
+u32 LiveArgument(u32 list, u32 n) {
+  constexpr u32 kCount = 512;
+  return n < *At<Be<u32>>(list + kCount) ? u32(*At<Be<u64>>(list + n * 16 + 8)) : 0;
+}
 
 // The messages to XGI. 000B0006 and 000B0007 tell what the player is doing; the others are of a session.
 bool Message(u32 app, u32 message, u32 buffer, u32 overlapped, u32* result) {
@@ -245,7 +256,7 @@ struct TitleServer {
 };
 static_assert(sizeof(TitleServer) == 208);
 
-constexpr u32 kLiveBase = 0xFC, kTitleServersOpen = 0x00058039;
+constexpr u32 kTitleServersOpen = 0x00058039;
 
 u32 ListTitleServers(u32 user, u32 close, u32 extra, u32 items, u32 flags, u32 handle) {
   // Filled when the title reads it, on the thread that completes its calls: the first time it can wait for the server.
@@ -292,6 +303,11 @@ Replacement g_calls[] = {
        u32 result = 0;
        if (Message(R(3), R(4), R(5), 0, &result)) {
          ctx.r3.u64 = result;
+       } else if (R(3) == kLiveBase && R(4) == kGetAcceptedInfo && R(6)) {
+         const u32 to = LiveArgument(R(6), 1);
+         const bool there = to && WriteAccepted(At<u8>(to), kInviteInfo);
+         REXLOG_INFO("[online] the game asks which invite was accepted: {}", there ? "told" : "none");
+         ctx.r3.u64 = there ? 0u : 0x80004005u;
        } else {
          g_calls[kMessageNow].before(ctx, base);
        }
@@ -364,6 +380,7 @@ Replacement g_calls[] = {
      },
      nullptr},
 
+    CALL("XamShowFriendsUI", (window::Show(), 0u)),
     CALL("NetDll_XNetStartup", Startup(R(4))),
     CALL("NetDll_XNetCleanup", Cleanup()),
     CALL("NetDll_XNetCreateKey", CreateKey(R(4), R(5))),
@@ -427,14 +444,15 @@ void StartThread(const char*) {}
 
 }  // namespace
 
-void Start() {
+void Start(const Game& game) {
   const Settings& settings = GetSettings();
   g_server = settings.online_server.Get();
   if (g_running || !settings.online.Get()) return;
   if (g_server.empty()) {
-    REXLOG_WARN("[online] off: halo3.toml needs online_server");
+    REXLOG_WARN("[online] off: the settings file needs online_server");
     return;
   }
+  g_game = game;
   const auto folder = rex::platform::GetExecutableFolder() / "online";
   std::error_code ec;
   std::filesystem::create_directories(folder, ec);
@@ -451,7 +469,10 @@ void Start() {
   config.roots = update::kRoots;
   config.roots_size = sizeof(update::kRoots);
   config.log = [](const char* text) { REXLOG_INFO("[online] {}", text); };
-  config.notice = [](const char* title, const char* text) { REXLOG_INFO("[online] {}: {}", title, text); };
+  config.notice = [](const char* title, const char* text) {
+    REXLOG_INFO("[online] {}: {}", title, text);
+    window::Notice(title, text);
+  };
   config.thread_start = StartThread;
   halo3_online_configure(&config);
 
@@ -489,13 +510,18 @@ void Stop() {
 
 bool Running() { return g_running; }
 
-}  // namespace halo3::online
-
-// The title makes a service tag up (to r3), for a profile that is not loaded or one whose tag was refused.
-REX_EXTERN(__imp__sub_8247D988);
-REX_HOOK_RAW(sub_8247D988) {
-  using namespace halo3::online;
-  const bool first = ctx.r3.u32 == kServiceTag;
-  __imp__sub_8247D988(ctx, base);
-  if (first) g_tags.MadeUp(TitleTag());
+void TagMadeUp(u32 address) {
+  if (address == g_game.service_tag && g_running) g_tags.MadeUp(TitleTag());
 }
+
+std::string PlayerName() { return SignedIn() ? Name() : std::string(g_name); }
+bool IsSignedIn() { return g_running && SignedIn(); }
+
+bool JoinInvite(const port_invite& invite) {
+  if (!IsSignedIn() || !Accept(invite)) return false;
+  REXLOG_INFO("[online] joining the lobby of {}", invite.inviter[0] ? invite.inviter : "another player");
+  rex::xam::CurrentTitle().notifier.BroadcastNotification(kInviteAccepted, 0);
+  return true;
+}
+
+}  // namespace halo3::online

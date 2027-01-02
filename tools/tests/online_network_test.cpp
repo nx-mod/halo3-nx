@@ -14,6 +14,7 @@
 #include <unistd.h>
 
 #include "host.h"
+#include "invites.h"
 #include "network.h"
 #include "reloaded/online/lan.h"
 #include "reloaded/online/live.h"
@@ -96,13 +97,37 @@ int main(int argc, char** argv) {
   };
   CHECK(wait(20) == 0 && Load(kSet) == 0);
 
+  // A friend of this kind, once the server says so.
+  const auto friend_of = [](int kind) {
+    port_live_friend list[8]{};
+    for (int i = 0; i < 300; i++) {
+      unsigned count = 0;
+      if (port_live_friends(list, 8, &count) == 0) {
+        for (unsigned n = 0; n < count; n++) if (list[n].kind == kind) return list[n];
+      }
+      usleep(100000);
+    }
+    return port_live_friend{};
+  };
+
   constexpr int kRounds = 30;
   if (host) {
-    CHECK(Call(0x10, {0x8000, 0x1F, 8, 0, 0, kInfo, kNonce}) == 0);
+    CHECK(Call(0x10, {0x8000, 0x17, 8, 0, 0, kInfo, kNonce}) == 0);  // a lobby: not one for matchmaking
     memcpy(g_memory + kData, "quality", 8);
     CHECK(QosListen(kInfo, kData, 8, 16000, 1 | 4 | 8) == 0);
     { std::ofstream(std::string(argv[6]) + ".tmp", std::ios::binary).write((char*)g_memory + kInfo, 8); }
+    OpenLobby(true, "A12");
+    CHECK(IsLobbyOpen());
     CHECK(rename((std::string(argv[6]) + ".tmp").c_str(), argv[6]) == 0);
+    // The other asks to be a friend, and is invited to the lobby.
+    const port_live_friend other = friend_of(PORT_LIVE_FRIEND_REQUEST);
+    CHECK(other.xuid && !strcmp(other.gamertag, "Net Joiner"));
+    port_live_friend now{};
+    char why[160];
+    CHECK(port_live_friend_action(PORT_LIVE_FRIEND_ACCEPT, other.xuid, "", &now, why, sizeof(why)) == 0 && now.kind == PORT_LIVE_FRIEND);
+    Lobby lobby;
+    CHECK(CurrentLobby(&lobby) && lobby.host && !memcmp(lobby.session, g_memory + kInfo, 60));
+    CHECK(port_live_invite_send(other.xuid, lobby.session, PORT_INVITE_CLASS_LIVE) == 0);
     for (int n = 0; n < kRounds; n++) {
       CHECK(wait(n ? 5000 : 40000) == 1 && Load(kSet) == 1 && Load(kSet + 4) == s);
       CHECK(Control(s, 0x4004667F, kSize) == 0 && Load(kSize) == kBytes);
@@ -121,6 +146,22 @@ int main(int argc, char** argv) {
     std::ifstream id;
     for (int i = 0; i < 300 && !id.is_open(); i++) id.open(argv[6], std::ios::binary), usleep(100000);
     CHECK(id.read((char*)g_memory + 0x500, 8));
+    port_live_search_result open[4]{};
+    unsigned names[4]{}, count = 0;
+    CHECK(port_live_open_lobbies(open, names, 4, &count) == 0 && count == 1);
+    CHECK(!memcmp(open[0].xnkid, g_memory + 0x500, 8) && names[0] >> 8 == ('A' << 16 | '1' << 8 | '2'));
+    port_live_friend who{};
+    char why[160];
+    CHECK(port_live_friend_action(PORT_LIVE_FRIEND_ADD, 0, "Nobody At All", &who, why, sizeof(why)) == PORT_LIVE_REFUSED && why[0]);
+    CHECK(port_live_friend_action(PORT_LIVE_FRIEND_ADD, 0, "Net Host", &who, why, sizeof(why)) == 0 && who.kind == PORT_LIVE_FRIEND_SENT);
+    for (int i = 0; i < 300 && Invites().empty(); i++) usleep(100000);
+    CHECK(Invites().size() == 1 && !strcmp(Invites()[0].inviter, "Net Host"));
+    const port_invite invite = Invites()[0];
+    CHECK(!WriteAccepted(g_memory + kFound, kInviteInfo) && Accept(invite) && WriteAccepted(g_memory + kFound, kInviteInfo));
+    CHECK(!memcmp(g_memory + kFound + 20, g_memory + 0x500, 8) && Load(kFound + 16) == PORT_INVITE_TITLE_ID);
+    Answered(invite, true);
+    CHECK(Invites().empty());
+
     CHECK(Call(0x1B, {0, 1, 0x500, 0x1000, kFound, 0, 0, 0}) == 0 && Load(kFound) == 1);
     memcpy(g_memory + kInfo, g_memory + Load(kFound + 4), 60);
     CHECK(Call(0x10, {0x8000, 0x1E, 8, 0, 0, kInfo, kNonce}) == 0);

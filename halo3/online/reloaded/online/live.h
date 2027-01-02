@@ -339,6 +339,15 @@ PORT_MS_ABI unsigned int port_live_friends_online(port_live_friend_presence *out
 // Invites friend `xuid` to the lobby this player is in, off the caller's thread; a toast says how it went.
 PORT_MS_ABI void port_live_friend_invite(unsigned long long xuid, const char *gamertag);
 
+// ---- halo3-nx: open lobbies (live.c) ----
+//
+// A lobby this console hosts, for everybody on this port to see and join, or not any more. `flags` are the session's own,
+// `name` the host's service tag, its first character in the high byte. HTTP: never under a lock.
+PORT_MS_ABI int port_live_lobby_open(const unsigned char xnkid[8], unsigned int flags, int open, unsigned int name);
+// The open lobbies of others, with the name of each one's host.
+PORT_MS_ABI int port_live_open_lobbies(port_live_search_result *out, unsigned int *names, unsigned int capacity,
+    unsigned int *count_out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <iterator>
+#include <span>
 
 namespace halo3::online::byte_order {
 
@@ -83,10 +84,10 @@ static_assert(std::ranges::adjacent_find(kSites, std::ranges::greater_equal{}, &
 
 inline constexpr uint32_t kLargest = 480 / 8;  // bytes
 
-/** The field copied there, if it has to be converted. */
-inline const Site* Find(uint32_t address, uint32_t bits) {
-  const Site* const site = std::ranges::lower_bound(kSites, address, {}, &Site::address);
-  return site != std::end(kSites) && site->address == address && site->bits == bits ? site : nullptr;
+/** The field copied there, if it has to be converted. Another game has a table of its own, by address too. */
+inline const Site* Find(uint32_t address, uint32_t bits, std::span<const Site> sites = kSites) {
+  const auto site = std::ranges::lower_bound(sites, address, {}, &Site::address);
+  return site != sites.end() && site->address == address && site->bits == bits ? &*site : nullptr;
 }
 
 /** From one order to the other, in place. */
