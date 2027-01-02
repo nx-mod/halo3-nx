@@ -1,0 +1,45 @@
+# Matchmaking
+
+How online play finds other players, what works, and how to help. It is **in testing**: no match has been played on a console yet.
+To turn it on, and the risk of a ban, see [Multiplayer](../README.md#multiplayer) in the README.
+
+## How it finds players
+
+1. You choose a playlist. Your game makes a lobby on the server, and looks for other lobbies in the same playlist.
+2. It repeats that, each time less strict about skill, up to "Looking for any match".
+3. Meanwhile others can find your lobby. Either way, one party joins the other, and the match starts with enough players.
+
+So a longer wait helps: others have to be in the **same playlist** at the **same time**.
+
+## What the screen says
+
+| Text | Meaning |
+| --- | --- |
+| Population | Players in that playlist, from a file on the server; it can be old |
+| Games Found: 0 | The server gave no lobby that you can join |
+| Playlist not available | The playlists have not loaded: go back and try again |
+| Sign in to Xbox LIVE | Not connected: check `online` and `online_server` |
+
+## Why you may see players and not meet them
+
+- They are in a match already, in a full lobby, or in another playlist.
+- Their lobby has bots. Only the PC game can play with its bots, so the server does not show those lobbies to this port. A PC player
+  can still find yours.
+- A fault in this port. Please report it.
+
+## Settings
+
+In `halo3.toml`, under `[halo3]`. They count from the next start.
+
+| Setting | What it does |
+| --- | --- |
+| `online` | `true` turns online play on |
+| `online_server` | The server's address, `https://...`. `http://` works for a server on your own network, for tests: no relay, so lobbies but no play through the Internet |
+
+Your name is the service tag chosen in the game. Each tag has its own account and ranks.
+
+## Reporting
+
+Set `level = "info"` under `[log]`, search for a few minutes, and attach the newest file of `logs/` to an
+[issue](https://github.com/nx-mod/halo3-nx/issues), with the playlist, the time and a screenshot. Never share the folder `online/`: it
+holds your account.

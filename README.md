@@ -114,6 +114,8 @@ Your name there is your **service tag**: choose it in the game's settings. Every
 a number. Each tag has its own account and ranks. A new tag is your name at once; its account and ranks count from the next start.
 Change it back and the old ones return.
 
+How it finds players, and why it may not: [docs/matchmaking.md](docs/matchmaking.md).
+
 **Going online on a console with custom firmware can get it banned by Nintendo.** That is your risk to take.
 The account it makes is kept in `online/`, beside the game: do not share that folder.
 

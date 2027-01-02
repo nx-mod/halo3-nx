@@ -6,6 +6,7 @@
 | [../halo3/NOTES.md](../halo3/NOTES.md) | Quick notes: build, deploy, logs |
 | [../halo3/PORTING.md](../halo3/PORTING.md) | What it took to bring Halo 3 up, step by step |
 | [../halo3/RENDERER.md](../halo3/RENDERER.md) | How Halo 3 is drawn, and its settings |
+| [matchmaking.md](matchmaking.md) | Online play: how it finds players, what its texts mean, how to report |
 | [toolchain.md](toolchain.md) | How the game's code is translated and compiled |
 | [shaders.md](shaders.md) | How shaders are translated |
 | [platform-notes.md](platform-notes.md) | Things about the Switch system that cost time to find out |
