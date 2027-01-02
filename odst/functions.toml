@@ -237,3 +237,10 @@
 "0x8273F444" = {}
 "0x8273F44C" = {}
 "0x8273F454" = {}
+
+# Reached only through a pointer, and lying after another function's end.
+"0x821A9E70" = {}   # pointer built at 0x821AAB3C; the first launch stopped at it
+"0x823DF970" = {}   # pointer at 0x8204D968
+"0x824681D8" = {}   # pointer at 0x82001128
+"0x8270C4D8" = {}   # pointer at 0x8201A7CC: "this" minus 4, then the real function
+"0x8270C4E0" = {}   # pointer at 0x8201A7BC: the same
