@@ -67,13 +67,15 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` covers the client, not the game.
 
 - On a console (2027-01-02, after v1.0.4): signing in, the service tag as the name, the playlists, making a lobby and searching work.
-  Watched through a local copy of the server: after about 30 seconds of searching the game opens a lobby, and a search made as the PC
-  game finds it. The public server counts the console in its playlist. Every search found 0 games, with 6 others in the playlist: the
+  Watched through a local copy of the server: after about 30 seconds of searching the game opens a lobby, and the same search made
+  as the PC game finds it; what a real PC game searches for has not been seen. The public server counts the console in its playlist. Every search found 0 games, with 6 others in the playlist: the
   server hides matches in progress and lobbies with bots. No match has been played.
 - **The service tag** (`halo3/online/service_tag.h`): a new one is the name at once; its account waits for the next start, as a new
   XUID makes the game load the profile again. To check: the name in the matchmaking lobby after a change.
 - **Extra maps**, to try on the console: `tools/extract_dlc.py` and [docs/dlc.md](docs/dlc.md). To check: whether the game takes a
   package without a header file, whose license is 0.
+- **PC games with bots**: a PC game adds bots after a short wait, and then neither side can find the other. The way out is for this
+  port to play with those bots (players with made-up addresses, `port_is_virtual_bot_*` in Halo 3 Reloaded), and the server to allow it.
 - **Next on the console**: two players in a private custom game, then whether ranks are kept after a match.
 - **Matches with PC players**: what the two games send each other now has the same byte order (`halo3/online/byte_order.h`,
   hooks in `halo3_byte_order.cpp`, which need `tools/codegen.sh`). Checked against the game's code by
