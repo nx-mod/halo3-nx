@@ -47,8 +47,7 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
    right).
 8. **An exporting shader without its texture**: VS `2528074AC627C046` has the water ripple map (800x800, drawn by the GPU) in slot
    21 and reads zeros. Probably only left there by the water's own shader: to confirm that the program does not use it.
-9. **Wrong or missing**: shallow water with missing patches (its wave textures are bound now: check on the
-   console); the fire trail in the opening; the HUD outline
+9. **Wrong or missing**: the bubble shield glows too strongly along its edge; water that flickers as if rained on; the fire trail in the opening; the HUD outline
    does not fade out; the gun's outline on one side only.
 10. **Loading screen**: a box with wrong colours for about a second.
 11. **Thin line** at the bottom and right edges (row 559, column 1119).
@@ -65,10 +64,13 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 
 In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` covers the client, not the game.
 
-- On a console (2027-01-02): signing in, the playlists, making a lobby and searching work. 37 searches found no game; whether
-  that is the server being empty or our search is not known. No match has been played.
-- **Next on the console**: the service tag as the name, the answer to the name check (`ServerCall`), two players in a private
-  custom game, then whether ranks are kept after a match.
+- On a console (2027-01-02, v1.0.4): signing in, the service tag as the name, the playlists (still there after 10 minutes), making
+  a lobby and searching work. Every search found 0 games: the server does not show lobbies with bots to other ports. No match
+  has been played.
+- **The name at the start**: for some seconds the game has a random service tag, before the player's profile is loaded. The first
+  time it can sign in with that one, and make an account nobody uses: to wait for the profile.
+- **A new service tag** counts from the next start: to change the account at once when the player is in no session.
+- **Next on the console**: two players in a private custom game, then whether ranks are kept after a match.
 - **Matches with PC players**: what the two games send each other now has the same byte order (`halo3/online/byte_order.h`,
   hooks in `halo3_byte_order.cpp`, which need `tools/codegen.sh`). Checked against the game's code by
   `tools/tests/byte_order_test.cpp`; no match with a PC has been played. Left out: campaign co-op and film options, and the
