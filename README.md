@@ -162,7 +162,7 @@ are being worked on. System Link is missing. Campaign co-op is not planned.
 
 **L + R and -** opens the online window (in Halo 3, from the version after 1.0.4):
 
-- **Friends**: add a player by service tag, answer requests, see who is online, and invite them to your lobby.
+- **Friends**: add a player by service tag, answer requests, see who is online and what they are doing, and invite them to your lobby.
 - **Open games**: lobbies of players on this port who let anyone join. Turn on "Let anyone join my lobby" to be there too.
 
 Halo 3 and Mythic share players. ODST has its own, and no matchmaking: its disc only has Firefight and co-op with friends, so the

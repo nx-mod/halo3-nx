@@ -27,6 +27,7 @@
 #include "../online/network.h"
 #include "../online/service_tag.h"
 #include "../online/sessions.h"
+#include "halo3_activity.h"
 #include "halo3_online_window.h"
 #include "halo3_settings.h"
 #include "halo3_update_roots.h"
@@ -176,7 +177,7 @@ struct Replacement {
 };
 
 extern Replacement g_calls[];
-enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege, kEnumerator };
+enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege, kEnumerator, kFriends };
 
 constexpr u32 kLiveBase = 0xFC;
 constexpr u32 kInviteAccepted = 0x02000002;    // XN_LIVE_INVITE_ACCEPTED, with the player's index
@@ -194,6 +195,8 @@ bool Message(u32 app, u32 message, u32 buffer, u32 overlapped, u32* result) {
   const auto* const a = At<Be<u32>>(buffer);
   if (message == 0x000B0006) {
     port_live_set_context(a[0], a[4], a[5]);
+    static Activity activity;  // the game tells from one thread
+    if (a[0] == 0 && activity.Set(a[4], a[5])) port_live_set_activity(activity.Text().c_str(), -1);
     return false;  // the SDK answers it
   }
   if (message == 0x000B0007) {
@@ -288,6 +291,15 @@ u32 ListTitleServers(u32 user, u32 close, u32 extra, u32 items, u32 flags, u32 h
   return 0;
 }
 
+// Whether all of them are friends of the player.
+u32 AreFriends(u32 xuids, u32 count) {
+  const auto* const x = At<Be<u64>>(xuids);
+  for (u32 i = 0; i < count; ++i) {
+    if (!port_live_is_friend(x[i])) return 0;
+  }
+  return count != 0;
+}
+
 struct SignInInfo {
   Be<u64> xuid;
   Be<u32> flags, state, guest, sponsor;
@@ -380,7 +392,22 @@ Replacement g_calls[] = {
      },
      nullptr},
 
+    // Without somewhere to answer at once, the SDK's answer: no.
+    {"__imp__XamUserAreUsersFriends",
+     [](PPCContext& __restrict ctx, u8* base) {
+       auto* const to = At<Be<u32>>(R(6));
+       if (R(3) == 0 && R(4) && to && SignedIn()) {
+         *to = AreFriends(R(4), R(5));
+         ctx.r3.u64 = 0;
+       } else {
+         g_calls[kFriends].before(ctx, base);
+       }
+     },
+     nullptr},
+
     CALL("XamShowFriendsUI", (window::Show(), 0u)),
+    CALL("XamShowGamerCardUIForXUID", (window::ShowPlayer(ctx.r4.u64), 0u)),
+    CALL("XamShowFriendRequestUI", (window::ShowPlayer(ctx.r4.u64), 0u)),
     CALL("NetDll_XNetStartup", Startup(R(4))),
     CALL("NetDll_XNetCleanup", Cleanup()),
     CALL("NetDll_XNetCreateKey", CreateKey(R(4), R(5))),

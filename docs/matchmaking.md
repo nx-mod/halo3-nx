@@ -18,7 +18,8 @@ So **search for a few minutes without backing out**: that closes your lobby. Oth
 The online window (**L + R and -**) finds players directly:
 
 - **Open games** lists the lobbies of players on this port with "Let anyone join my lobby" on. Each game lists its own.
-- **Friends** are added by service tag. You can invite a friend who is online to the lobby you are in; they get a notice and answer in
+- **Friends** are added by service tag, or by choosing a player in the game and then their gamer card. You see what they are doing, such
+  as "Custom game: Slayer". You can invite a friend who is online to the lobby you are in; they get a notice and answer in
   the same window.
 
 Halo 3 has the window from the version after 1.0.4.

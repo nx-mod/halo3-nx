@@ -47,6 +47,7 @@ set(HALO3_SOURCES
     src/halo3_hard_drive.cpp  # where the game keeps recent films
     src/halo3_update.cpp  # offers the newest release at the start
     src/halo3_online.cpp  # the title's network calls, when online play is on
+    src/halo3_activity.cpp  # what the player is doing, in words
     src/halo3_online_window.cpp  # friends, invites and open games
     src/halo3_title_online.cpp  # where Halo 3 keeps what they need
     src/halo3_byte_order.cpp  # its packets, in the PC version's byte order

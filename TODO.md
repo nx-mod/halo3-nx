@@ -83,8 +83,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   `tools/tests/byte_order_test.cpp`; no match with a PC has been played. Left out: campaign co-op and film options, and the
   bandwidth estimates in the results. A PC must also have the same map files: a joining player with others is dropped.
 - **Staying in step** with other ports through a whole match: unknown.
-- **Friends in the game's own lists**: the title's friends enumerator (message 00058020) and what friends are doing. For now they are in
-  the online window (`halo3/src/halo3_online_window.cpp`).
+- **Friends**: they are in the online window (`halo3/src/halo3_online_window.cpp`); the games have no list of their own, that was the
+  console's Guide. What is left: the map in what friends see (only Forge tells it, `halo3_activity.cpp`), and the title's friends
+  enumerator (message 00058020), which it only reads to put "Join" on a gamer card.
 - **Everybody online**: the server only says how many players there are, not who. The window lists open lobbies instead.
 - **LAN play (System Link)**, for the three games: consoles on the same network find each other and play, without a server or an
   account. The client has the local part (`halo3/online/reloaded/online/lan.h`: broadcasts, one UDP port, 3074). Missing: starting it

@@ -3,6 +3,7 @@
 // What asks the server runs on the client's own thread (port_live_post), never here: the window draws the last answer.
 #include "halo3_online_window.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -48,6 +49,8 @@ struct OpenGame {
 struct State {
   std::mutex mutex;
   std::vector<port_live_friend> friends;
+  std::vector<port_live_friend_presence> online;  // of those friends, what each is doing
+  unsigned long long player = 0;                   // the one the game asked about (ShowPlayer)
   std::vector<OpenGame> games;
   std::string status;  // how the last thing the player asked for went
   bool asking = false, typing = false;
@@ -85,13 +88,18 @@ void Refresh() {
   std::array<port_live_friend, 64> friends{};
   unsigned count = 0;
   const bool have_friends = port_live_friends(friends.data(), friends.size(), &count) == 0;
+  std::array<port_live_friend_presence, 64> online{};
+  const unsigned online_count = port_live_friends_online(online.data(), online.size(), nullptr);
   std::array<port_live_search_result, 16> found{};
   std::array<unsigned, 16> names{};
   unsigned games = 0;
   const bool have_games = port_live_open_lobbies(found.data(), names.data(), found.size(), &games) == 0;
 
   std::scoped_lock lock(g_state.mutex);
-  if (have_friends) g_state.friends.assign(friends.begin(), friends.begin() + count);
+  if (have_friends) {
+    g_state.friends.assign(friends.begin(), friends.begin() + count);
+    g_state.online.assign(online.begin(), online.begin() + online_count);
+  }
   if (have_games) {
     g_state.games.clear();
     for (unsigned i = 0; i < games; ++i) {
@@ -226,11 +234,15 @@ class Window final : public rex::ui::DialogBase {
       return;
     }
     std::vector<port_live_friend> friends;
+    std::vector<port_live_friend_presence> online;
     std::vector<OpenGame> games;
     std::string status;
+    unsigned long long player;
     {
       std::scoped_lock lock(g_state.mutex);
       friends = g_state.friends;
+      online = g_state.online;
+      player = g_state.player;
       games = g_state.games;
       status = g_state.status;
     }
@@ -239,6 +251,17 @@ class Window final : public rex::ui::DialogBase {
 
     ImGui::Text("You are %s", PlayerName().c_str());
     if (!status.empty()) ImGui::TextWrapped("%s", status.c_str());
+
+    if (player && player != port_live_xuid()) {
+      const auto known = std::ranges::find(friends, player, &port_live_friend::xuid);
+      ImGui::SeparatorText("The player you chose");
+      if (known != friends.end()) {
+        ImGui::Text("%s is in your list below.", known->gamertag);
+      } else if (ImGui::Button("Ask them to be your friend")) {
+        FriendAction(PORT_LIVE_FRIEND_ADD, player, "");
+      }
+      ImGui::Separator();
+    }
 
     bool open = IsLobbyOpen();
     if (ImGui::Checkbox("Let anyone join my lobby", &open)) {
@@ -296,6 +319,8 @@ class Window final : public rex::ui::DialogBase {
         ImGui::EndDisabled();
         ImGui::SameLine();
         if (ImGui::Button("Remove")) FriendAction(PORT_LIVE_FRIEND_REMOVE, f.xuid, f.gamertag);
+        const auto doing = std::ranges::find(online, f.xuid, &port_live_friend_presence::xuid);
+        if (f.online && doing != online.end() && doing->activity[0]) ImGui::TextDisabled("    %s", doing->activity);
       }
       ImGui::PopID();
     }
@@ -323,7 +348,13 @@ void Add(rex::ui::IUISystem& ui) {
   g_ui = &ui;
 }
 
-void Show() {
+void Show() { ShowPlayer(0); }
+
+void ShowPlayer(unsigned long long xuid) {
+  {
+    std::scoped_lock lock(g_state.mutex);
+    g_state.player = xuid;
+  }
   if (g_ui) g_ui->PostTask([] { g_ui->ShowOverlay(kName, true); });
 }
 

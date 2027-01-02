@@ -12,6 +12,9 @@ void Add(rex::ui::IUISystem& ui);
 /** Opens it, from any thread. */
 void Show();
 
+/** Opens it for a player the game names (their gamer card on an Xbox 360), to ask them to be a friend. */
+void ShowPlayer(unsigned long long xuid);
+
 /** A message for the player, from any thread: it stays on the screen a few seconds. */
 void Notice(const char* title, const char* text);
 

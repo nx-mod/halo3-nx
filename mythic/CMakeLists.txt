@@ -40,6 +40,7 @@ set(MYTHIC_SOURCES
     ${HALO3_DIR}/src/halo3_first_run.cpp
     ${HALO3_DIR}/src/halo3_hard_drive.cpp
     ${HALO3_DIR}/src/halo3_online.cpp
+    ${HALO3_DIR}/src/halo3_activity.cpp
     ${HALO3_DIR}/src/halo3_online_window.cpp
     ${HALO3_DIR}/src/halo3_update.cpp
     ${HALO3_DIR}/online/network.cpp

@@ -119,6 +119,7 @@ int main(int argc, char** argv) {
     OpenLobby(true, "A12");
     CHECK(IsLobbyOpen());
     CHECK(rename((std::string(argv[6]) + ".tmp").c_str(), argv[6]) == 0);
+    port_live_set_activity("In Forge on Guardian", -1);
     // The other asks to be a friend, and is invited to the lobby.
     const port_live_friend other = friend_of(PORT_LIVE_FRIEND_REQUEST);
     CHECK(other.xuid && !strcmp(other.gamertag, "Net Joiner"));
@@ -156,6 +157,16 @@ int main(int argc, char** argv) {
     CHECK(port_live_friend_action(PORT_LIVE_FRIEND_ADD, 0, "Net Host", &who, why, sizeof(why)) == 0 && who.kind == PORT_LIVE_FRIEND_SENT);
     for (int i = 0; i < 300 && Invites().empty(); i++) usleep(100000);
     CHECK(Invites().size() == 1 && !strcmp(Invites()[0].inviter, "Net Host"));
+    // Now a friend, whose game says what they are doing.
+    const port_live_friend friend_now = friend_of(PORT_LIVE_FRIEND);
+    CHECK(friend_now.xuid && port_live_is_friend(friend_now.xuid) && !port_live_is_friend(friend_now.xuid + 1));
+    port_live_friend_presence doing[4]{};
+    for (int i = 0; i < 200 && !doing[0].activity[0]; i++) {
+      port_live_friends(nullptr, 0, &count);
+      port_live_friends_online(doing, 4, nullptr);
+      usleep(100000);
+    }
+    CHECK(doing[0].xuid == friend_now.xuid && !strcmp(doing[0].activity, "In Forge on Guardian"));
     const port_invite invite = Invites()[0];
     CHECK(!WriteAccepted(g_memory + kFound, kInviteInfo) && Accept(invite) && WriteAccepted(g_memory + kFound, kInviteInfo));
     CHECK(!memcmp(g_memory + kFound + 20, g_memory + 0x500, 8) && Load(kFound + 16) == PORT_INVITE_TITLE_ID);
