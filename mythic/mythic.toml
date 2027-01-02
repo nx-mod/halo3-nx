@@ -7,6 +7,16 @@ brightness = 1.0
 # The game's motion blur, as on the Xbox 360; false is a little faster
 motion_blur = true
 
+# When the console is online, ask at the start whether to install a newer version of this port
+auto_update = true
+
+# Online play: IN TESTING. It uses the console's Internet connection: on a console with custom firmware that can get it
+# banned by Nintendo
+online = false
+
+# The game server, https://... (see the README)
+online_server = ""
+
 [apu]
 # Mute all sound
 mute = false
