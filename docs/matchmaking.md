@@ -12,6 +12,17 @@ To turn it on, and the risk of a ban, see [Multiplayer](../README.md#multiplayer
 So **search for a few minutes without backing out**: that closes your lobby. Others have to be in the **same playlist** at the
 **same time**, and if they are in a match, wait for it to end.
 
+## Without matchmaking
+
+The online window (**L + R and -**) finds players directly:
+
+- **Open games** lists the lobbies of players on this port with "Let anyone join my lobby" on. Each game lists its own.
+- **Friends** are added by service tag. You can invite a friend who is online to the lobby you are in; they get a notice and answer in
+  the same window.
+
+This is the way to play ODST online: it has no matchmaking. Halo 3: ODST on a PC is another program, and its co-op needs all players
+to run the same one, so a match between the two is not expected to work.
+
 ## What the screen says
 
 | Text | Meaning |
@@ -32,7 +43,7 @@ So **search for a few minutes without backing out**: that closes your lobby. Oth
 
 ## Settings
 
-In `halo3.toml`, under `[halo3]`. They count from the next start.
+In `halo3.toml` (`odst.toml`, `mythic.toml`), under `[halo3]`. They count from the next start.
 
 | Setting | What it does |
 | --- | --- |

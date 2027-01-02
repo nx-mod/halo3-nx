@@ -44,7 +44,7 @@ The game never changes the console's clocks. Some effects are still missing or w
 ## Halo 3: ODST
 
 Early, and already playing: the menu, the cutscenes and the first mission are drawn as they should be. In handheld, at the console's
-normal clocks, the first mission runs at about 20 frames/s, and the sound stutters. Online play and the updater are not in it yet.
+normal clocks, the first mission runs at about 20 frames/s, and the sound stutters.
 
 ![The main menu of ODST](docs/images/odst-menu.jpg)
 
@@ -124,6 +124,7 @@ Hold **L + R** and press:
 | Right | Settings |
 | Down | The log |
 | Left | Achievements |
+| - | Online: friends, invites and open games, when online play is on |
 
 The same buttons close it again.
 
@@ -151,6 +152,14 @@ others not yet.
 It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
 What is there: signing in, hosting, finding and joining a session, and the connection between players. Matches against PC players
 are being worked on. System Link is missing. Campaign co-op is not planned.
+
+**L + R and -** opens the online window:
+
+- **Friends**: add a player by service tag, answer requests, see who is online, and invite them to your lobby.
+- **Open games**: lobbies of players on this port who let anyone join. Turn on "Let anyone join my lobby" to be there too.
+
+Halo 3 and Mythic share players. ODST has its own, and no matchmaking: its disc only has Firefight and co-op with friends, so the
+window is how you meet.
 
 It is off unless you turn it on in `halo3.toml`, under `[halo3]`:
 

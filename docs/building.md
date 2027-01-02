@@ -58,8 +58,8 @@ A build folder only works at the path it was made in: after moving the repositor
 
 ## The other games
 
-ODST and Mythic are built the same way, with `odst` or `mythic` for `halo3`, and `ODST_LTO` or `MYTHIC_LTO` for `HALO3_LTO`. They have
-no particle programs yet.
+ODST and Mythic are built the same way, with `odst` or `mythic` for `halo3`, and `ODST_LTO` or `MYTHIC_LTO` for `HALO3_LTO`. The
+particle programs take the game as a second word: `tools/particles.sh <iso or game folder> odst`.
 
 | Game | Disc | `default.xex` |
 | --- | --- | --- |

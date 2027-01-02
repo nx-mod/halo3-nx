@@ -82,6 +82,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   `tools/tests/byte_order_test.cpp`; no match with a PC has been played. Left out: campaign co-op and film options, and the
   bandwidth estimates in the results. A PC must also have the same map files: a joining player with others is dropped.
 - **Staying in step** with other ports through a whole match: unknown.
+- **Friends in the game's own lists**: the title's friends enumerator (message 00058020) and what friends are doing. For now they are in
+  the online window (`halo3/src/halo3_online_window.cpp`).
+- **Everybody online**: the server only says how many players there are, not who. The window lists open lobbies instead.
 - **System Link**: the client can do it; the game's calls are not joined to it.
 - **Projects worth reading**: [Sunrise](https://github.com/Blam-Network/sunrise_plugin) (modded Xbox 360s; lets Halo 3 search with maps
   missing, and gets past "stats query failed") and [Spartan](https://github.com/GTTeancum/OpenH3M) (ODST's second disc on Windows, with
@@ -95,12 +98,16 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 ## Other games
 
 - **Halo 3: ODST** (`odst/`) plays: menu, cutscenes and the first mission, looking right, at about 20 frames/s in handheld, where a
-  frame takes the GPU 44 to 51 ms. The sound stuttered throughout (up to 70 % of it came too late): the mixer's two functions are now
-  Halo 3's (`halo3/src/halo3_mixer.h`), to hear on the console. The thin bright outline of Halo 3's models is there too.
-- **Halo 3: Mythic** (`mythic/`, ODST's second disc) is translated, not run yet.
-- **Left out of both for now**: online play, the updater, and Halo 3's faster byte order and map unpacking
-  (`halo3/src/halo3_byte_order.cpp`, `halo3_unpack.cpp`). `tools/map_addresses.py` finds all their functions in Mythic, and most of
-  the byte order's in ODST.
+  frame takes the GPU 44 to 51 ms. The thin bright outline of Halo 3's models is there too. To see on the console: the sound with Halo
+  3's mixer, its 9 compiled particle programs, online play, and the VISR.
+- **Halo 3: Mythic** (`mythic/`, ODST's second disc) plays: the menu and a match on Last Resort, at 16 to 27 frames/s in its first runs,
+  while it made its shaders.
+- **The menu's first strip**: the scene of the menu comes in four strips of 160 rows. In Mythic the top one misses the blur of what is out
+  of focus; in Halo 3 torn pieces show there, at the right. Probably one cause.
+- **ODST's motion blur**: `motion_blur` does nothing there. Its pixel shader is not Halo 3's (`kDesenfoqueMovimiento` in `halo3_gpu.cpp`),
+  and no shader of the disc resembles it.
+- **Online fields of ODST** (`odst/src/odst_byte_order.cpp`): four copies after a text of 32 characters are not understood, and the place
+  of a broken glass and of a projectile that stuck are left as they are.
 - Mythic's 13 extra maps also go into Halo 3 itself ([docs/dlc.md](docs/dlc.md)).
 
 ## For players
