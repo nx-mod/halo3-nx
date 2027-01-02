@@ -39,10 +39,6 @@ The game never changes the console's clocks. Some effects are still missing or w
 
 ![The main menu](docs/images/menu.jpg)
 
-![Following the marines in the first level](docs/images/jungle.jpg)
-
-![Sunlight through the trees](docs/images/trees.jpg)
-
 ![Firing the assault rifle](docs/images/firing.jpg)
 
 ## Halo 3: ODST
