@@ -65,6 +65,9 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 
 In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` covers the client, not the game.
 
+- First console run (2027-01-02): matchmaking asked to sign in to Xbox Live. The game's "connected" byte (`0x828086B6`) is set
+  only by `XN_LIVE_CONNECTIONCHANGED` and cleared by each restart of its network layer, and the message was sent once. Now
+  repeated until the game has it (`KeepConnected`); to confirm in the log, with the sign-in itself.
 - **On the console**: signing in, then a private custom game.
 - **Matches with PC players**: a PC sends the fields the game copies raw from memory with their bytes the other way round
   (player XUIDs, the skill value, nonces, parts of the addresses). To convert where the game writes and reads them.

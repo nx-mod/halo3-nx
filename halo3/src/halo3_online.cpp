@@ -58,7 +58,24 @@ void RequestSignIn() {
   port_live_post([](const void*) { port_live_startup(); }, &nothing, sizeof(nothing));
 }
 
-// Once a frame, on a thread of the title: tells it that it has come online, or has been cut off.
+constexpr u32 kSignInChanged = 0x0000000A;      // XN_SYS_SIGNINCHANGED
+constexpr u32 kConnectionChanged = 0x02000001;  // XN_LIVE_CONNECTIONCHANGED
+constexpr u32 kConnected = 0x001510F0, kDisconnected = 0x001510F1;
+
+// The title's own "connected to Live" (read by its sub_8208A9D8: without it, matchmaking asks to sign in). Only the message
+// above sets it, and each stop of its network layer clears it: a message sent before the title listens, or before it starts
+// that layer again, is lost. So it is sent again until the title has it.
+constexpr u32 kTitleConnected = 0x828086B6, kTitleNetworkStarted = 0x82809DF1;
+
+void KeepConnected(u32 now) {
+  static std::atomic<u32> last{0}, times{0};
+  if (!*At<u8>(kTitleNetworkStarted) || *At<u8>(kTitleConnected) || now - last.load() < 1000) return;
+  last = now;
+  if (const u32 n = ++times; n <= 20) REXLOG_INFO("[online] telling the game that it is connected ({})", n);
+  rex::xam::CurrentTitle().notifier.BroadcastNotification(kConnectionChanged, kConnected);
+}
+
+// Often, on a thread of the title: tells it that it has come online, or has been cut off.
 void Watch() {
   static std::atomic<bool> was{false};
   static std::atomic<u32> last{0};
@@ -66,13 +83,20 @@ void Watch() {
   const u32 now = port_lan_milliseconds();
   if (!is && now - last.load() > 15000) {
     last = now;
+    port_live_auth_result result{};
+    if (port_live_user_auth_result(0, port_live_user_generation(0), &result) && result.status != PORT_LIVE_AUTH_NONE) {
+      REXLOG_WARN("[online] not signed in: reason {} (port_live_auth_status)", int(result.status));
+    }
     RequestSignIn();
   }
-  if (was.exchange(is) == is) return;
+  if (was.exchange(is) == is) {
+    if (is) KeepConnected(now);
+    return;
+  }
   REXLOG_INFO("[online] {} {}", is ? "signed in as" : "signed out", is ? port_live_gamertag() : "");
   auto& notifier = rex::xam::CurrentTitle().notifier;
-  notifier.BroadcastNotification(0x0000000A, 1);                          // XN_SYS_SIGNINCHANGED
-  notifier.BroadcastNotification(0x02000001, is ? 0x001510F0 : 0x001510F1);  // XN_LIVE_CONNECTIONCHANGED
+  notifier.BroadcastNotification(kSignInChanged, 1);
+  notifier.BroadcastNotification(kConnectionChanged, is ? kConnected : kDisconnected);
 }
 
 // ---- the title's calls: the arguments are in r3 to r10, then on the stack; most begin with a caller that says nothing ----

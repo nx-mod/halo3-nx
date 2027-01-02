@@ -69,6 +69,8 @@ const char *lan_host_getenv(const char *name)
         return g_port;
     if (!strcmp(name, "HALO3_LAN_SLOTS"))
         return "4";
+    if (!strcmp(name, "HALO3_LIVE_LOG"))
+        return "1";
 #ifndef __SWITCH__
     if (!strncmp(name, "HALO3_", 6))
         return getenv(name);  // the tests
@@ -345,8 +347,13 @@ int live_host_resolve(const char *host, unsigned int *ipv4_out)
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
-    if (getaddrinfo(host, 0, &hints, &list) != 0 || !list)
+    const int error = getaddrinfo(host, 0, &hints, &list);
+    if (error != 0 || !list) {
+        char line[96];
+        snprintf(line, sizeof(line), "live: the server's name was not found (%d, errno %d)", error, errno);
+        lan_host_log(line);
         return -1;
+    }
     *ipv4_out = ntohl(((const struct sockaddr_in *)list->ai_addr)->sin_addr.s_addr);
     freeaddrinfo(list);
     return 0;
@@ -476,6 +483,13 @@ static void tls_initialize(void) { g_tls_ready = R_SUCCEEDED(sslInitialize(3)); 
 
 #define SSL_WOULD_BLOCK MAKERESULT(123, 204)
 
+static void log_tls(const char *what, Result rc)
+{
+    char line[96];
+    snprintf(line, sizeof(line), "live: TLS, %s: %04u-%04u", what, 2000 + R_MODULE(rc), R_DESCRIPTION(rc));
+    lan_host_log(line);
+}
+
 static int tls_io(live_host_tls *tls, int operation, void *buffer, int size)
 {
     const unsigned long long deadline = lan_host_microseconds() + tls->timeout_ms * 1000ull;
@@ -486,8 +500,12 @@ static int tls_io(live_host_tls *tls, int operation, void *buffer, int size)
                                                      : sslConnectionWrite(&tls->connection, buffer, (u32)size, &n);
         if (R_SUCCEEDED(rc))
             return operation == TLS_HANDSHAKE ? 1 : (int)n;
-        if (rc != SSL_WOULD_BLOCK)
+        if (rc != SSL_WOULD_BLOCK) {
+            log_tls(operation == TLS_HANDSHAKE ? "handshake" : operation == TLS_READ ? "read" : "write", rc);
+            if (operation == TLS_HANDSHAKE)
+                log_tls("certificate", sslConnectionGetVerifyCertError(&tls->connection));
             return LIVE_HOST_FAILED;
+        }
         const unsigned long long now = lan_host_microseconds();
         if (now >= deadline)
             return LIVE_HOST_WOULD_BLOCK;
@@ -514,7 +532,9 @@ const char *live_host_tls_connect(live_host_socket fd, const char *host, const c
         free(tls);
         return "live: the console's TLS service gives no context";
     }
-    sslContextImportServerPki(&tls->context, g_config.roots, g_config.roots_size, SslCertificateFormat_Pem, 0);
+    const Result roots = sslContextImportServerPki(&tls->context, g_config.roots, g_config.roots_size, SslCertificateFormat_Pem, 0);
+    if (R_FAILED(roots))
+        log_tls("our certificate roots", roots);  // the console's own may still do
     if (R_FAILED(sslContextCreateConnection(&tls->context, &tls->connection))) {
         sslContextClose(&tls->context);
         free(tls);
