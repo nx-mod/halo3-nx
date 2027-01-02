@@ -1,0 +1,49 @@
+# Warthog Launch (h3_warthog.xex): what the codegen must be told.
+
+[functions]
+"0x820EEA34" = {}   # reached only from the end of an error handler
+
+# Pieces that read registers before writing them: with those registers as locals they would read zeros (tools/lee_antes.py).
+"0x82079CA8" = { share_registers = true }
+"0x8207C078" = { share_registers = true }
+"0x82083548" = { share_registers = true }
+"0x8208B908" = { share_registers = true }
+"0x82098F40" = { share_registers = true }
+"0x820EE1F8" = { share_registers = true }
+"0x820EF4F4" = { share_registers = true }
+"0x820EF9C0" = { share_registers = true }
+"0x820EFD50" = { share_registers = true }
+
+[shim]
+# The C library's copies and fills, run natively.
+memmove = 0x821169B0
+memset = 0x821166C0
+
+# Loops that wait without resting (src/essentials_hooks.cpp).
+[[midasm_hook]]  # the wait for the next frame
+address = 0x8207B538
+name = "EssentialsWait"
+
+[[midasm_hook]]  # Direct3D's wait for the GPU: once per look, after its pauses
+address = 0x820CDC64
+name = "EssentialsWait"
+
+[[midasm_hook]]  # Direct3D's wait for a swap
+address = 0x820D9FA4
+name = "EssentialsWait"
+
+[[midasm_hook]]  # the wait for the sound decoder
+address = 0x820F3488
+name = "EssentialsWait"
+
+[[midasm_hook]]  # XAudio's barrier
+address = 0x820F0D04
+name = "EssentialsShortWait"
+
+[[midasm_hook]]  # the sound library's worker threads
+address = 0x820E65D4
+name = "EssentialsShortWait"
+
+[[midasm_hook]]  # the same, at the end of their work
+address = 0x820E6828
+name = "EssentialsShortWait"

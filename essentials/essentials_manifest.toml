@@ -1,0 +1,32 @@
+# Halo 3 Essentials, disc 1: what to translate. The disc has two programs with the same engine: its menu, which plays the videos,
+# and Warthog Launch. They are two variants of this one (docs/site/pages/codegen/variants.md of the SDK).
+#
+# Paths go through assets/game_root, which git ignores: a link to (or a copy of) your extracted disc.
+
+out_directory_path = "generated"
+
+# Registers as C++ locals (docs/toolchain.md).
+cr_as_local = true
+non_volatile_as_local = true
+xer_as_local = true
+ctr_as_local = true
+
+[project]
+name = "essentials"
+sdk_version = "0.16.0"
+game_root = "assets/game_root"
+hook_sources = ["src"]
+
+[vector_math]
+vmsum3fp128 = "fast"
+vmsum4fp128 = "fast"
+fres = "exact"
+
+# <variant>.toml is written by hand, <variant>_tables.toml by tools/jump_tables.py
+[variant.menu.entrypoint]
+file_path = "assets/game_root/default.xex"
+includes = ["menu.toml", "menu_tables.toml"]
+
+[variant.warthog.entrypoint]
+file_path = "assets/game_root/h3_warthog.xex"
+includes = ["warthog.toml", "warthog_tables.toml"]

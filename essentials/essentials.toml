@@ -1,0 +1,33 @@
+# Halo 3 Essentials settings. Read when the game starts. Delete this file to get the defaults back.
+
+[halo3]
+# Picture brightness: 1.0 is normal, 1.2 brighter, 0.8 darker (0.5 to 2.0)
+brightness = 1.0
+
+# When the console is online, ask at the start whether to install a newer version of this port
+auto_update = true
+
+[apu]
+# Mute all sound
+mute = false
+
+# Sound kept ready, in 5 ms blocks: more = less crackle but later sound (4 to 64)
+max_queued_frames = 10
+
+[gpu.deko]
+# Everything below is for finding faults, and off for playing.
+
+# Time one frame on the graphics chip every this many seconds, for the log (20 is a good value); 0 = never
+perfil_gpu_s = 0
+
+[perf]
+# Find what the processor spends its time on, for logs/rex/rex_perfil.log; true is slower
+perfil_cpu = false
+
+[ui]
+# The frame rate and the build on the screen. L+R+Up also shows or hides them
+fps_overlay = false
+
+[log]
+# How much goes to logs/: "warn" = only problems, "info" = everything (as it is while this port is new)
+level = "info"
