@@ -1916,7 +1916,23 @@ static void sign_in_account(const char *path, const char *profile, const char *r
 
     // Send a bearer only for a matching origin. A rejected saved token must leave both account files intact.
     char resp[1024];
-    const int status = live_http_request_auth("POST", "/xlive/v1/accounts", body, account->token, resp, sizeof(resp));
+    int status = live_http_request_auth("POST", "/xlive/v1/accounts", body, account->token, resp, sizeof(resp));
+    // halo3-nx: a service tag is short, so another player may have it: a new account then gets a number after it.
+    char numbered[sizeof(account->gamertag)];
+    for (int i = 0; status == 409 && !account->token[0] && i < 4; i++) {
+        sbuf n;
+        sb_init(&n, numbered, 11);
+        sb_str(&n, requested);
+        n.cap = sizeof(numbered);
+        sb_str(&n, " ");
+        sb_u64(&n, 1000 + lan_host_microseconds() / 7 % 9000);
+        name = numbered;
+        sb_init(&b, body, sizeof(body));
+        sb_str(&b, "{\"gamertag\":");
+        sb_json_str(&b, name);
+        sb_str(&b, "}");
+        status = live_http_request_auth("POST", "/xlive/v1/accounts", body, account->token, resp, sizeof(resp));
+    }
     if (status != 200 && status != 201) {
         account_error(status, resp, result);
         return;

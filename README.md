@@ -94,20 +94,23 @@ To report a fault, set `level = "info"` under `[log]`, play until it happens, an
 ## Multiplayer
 
 > [!WARNING]
-> **Online play is in testing. Expect it to be unplayable for now, and expect updates.** It has passed its tests between two
-> programs on one machine, and has not yet been tried in a match on a console.
+> **Online play is in testing. Expect it to be unplayable for now, and expect updates.** On a console it signs in,
+> loads the playlists and searches for games; no match has been played yet.
 
 It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
 What is there: signing in, hosting, finding and joining a session, and the connection between consoles. What is missing: matches
-against PC players, playlists and System Link. Campaign co-op is not planned.
+against PC players and System Link. Campaign co-op is not planned.
 
 It is off unless you turn it on in `halo3.toml`, under `[halo3]`:
 
 ```toml
 online = true
 online_server = "https://..."   # the address of a Halo 3 Reloaded server
-online_name = "Your name"       # seen by everyone; up to 15 letters, digits and spaces
 ```
+
+Your name there is your **service tag**: choose it in the game's settings. Everyone sees it; if another player has it, yours gets
+a number. Each tag has its own account and ranks: change the tag and, from the next start, you play on another account. Change it
+back and the old one returns.
 
 **Going online on a console with custom firmware can get it banned by Nintendo.** That is your risk to take.
 The account it makes is kept in `online/`, beside the game: do not share that folder.

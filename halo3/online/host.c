@@ -721,12 +721,12 @@ unsigned int port_storage_data_lock(const char *name)
 int port_profile_user(unsigned long user_index, port_profile_user_info *info)
 {
     memset(info, 0, sizeof(*info));
-    if (user_index != 0)
+    if (user_index != 0 || !g_config.name || !g_config.name[0])
         return 0;
     info->kind = PORT_SIGNIN_PROFILE;
     info->xuid = PORT_PROFILE_OFFLINE_XUID;
     info->serial = 1;
-    snprintf(info->name, sizeof(info->name), "%s", g_config.name ? g_config.name : "Player");
+    snprintf(info->name, sizeof(info->name), "%s", g_config.name);  // each name has an account of its own
     return 1;
 }
 void port_profile_guest_name(const char *sponsor, unsigned long number, char name[PORT_PROFILE_GAMERTAG_MAX + 1])

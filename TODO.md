@@ -65,15 +65,13 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 
 In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` covers the client, not the game.
 
-- First console run (2027-01-02): matchmaking asked to sign in to Xbox Live. The game's "connected" byte (`0x828086B6`) is set
-  only by `XN_LIVE_CONNECTIONCHANGED` and cleared by each restart of its network layer, and the message was sent once. Now
-  repeated until the game has it (`KeepConnected`); to confirm in the log, with the sign-in itself.
-- **On the console**: signing in, then a private custom game.
+- On a console (2027-01-02): signing in, the playlists, making a lobby and searching work. 37 searches found no game; whether
+  that is the server being empty or our search is not known. No match has been played.
+- **Next on the console**: the service tag as the name, the answer to the name check (`ServerCall`), two players in a private
+  custom game, then whether ranks are kept after a match.
 - **Matches with PC players**: a PC sends the fields the game copies raw from memory with their bytes the other way round
   (player XUIDs, the skill value, nonces, parts of the addresses). To convert where the game writes and reads them.
 - **Staying in step** with other ports through a whole match: unknown.
-- **Playlists and files** of the server (title storage): the game now gets the list of title servers (`ListTitleServers`) and
-  should load them from there; not run yet.
 - **System Link**: the client can do it; the game's calls are not joined to it.
 
 ## For players

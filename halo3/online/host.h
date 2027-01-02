@@ -8,7 +8,7 @@ extern "C" {
 typedef struct halo3_online_config {
     const char *server;    // "https://..."
     const char *data;      // a folder that exists: the account and this console's identity are kept there
-    const char *name;      // the gamertag to ask for the first time
+    const char *name;      // the gamertag to ask for: may be filled in later, before port_live_startup
     const char *version;   // of this port
     const char *roots;     // PEM certificates the server's has to come from
     unsigned int roots_size;

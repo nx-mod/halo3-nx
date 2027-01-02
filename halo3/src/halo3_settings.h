@@ -30,8 +30,6 @@ class Settings final : public rex::SettingOwner {
               "system Nintendo can ban it from its own services",
               kInitOnly);
   REX_SETTING(std::string, online_server, "", "Address of the game server: https://...", kInitOnly);
-  REX_SETTING(std::string, online_name, "",
-              "Your name there, seen by everyone: up to 15 letters, digits and spaces, a letter first", kInitOnly);
   REX_SETTING(bool, tiras_de_una, false,
               "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
   // The game shows a finished frame at the next vblank. On a console that keeps up that is right; here a frame that is

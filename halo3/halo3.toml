@@ -17,9 +17,6 @@ online = false
 # The game server, https://... (see the README)
 online_server = ""
 
-# Your name there, seen by everyone: up to 15 letters, digits and spaces, a letter first
-online_name = ""
-
 [apu]
 # Mute all sound
 mute = false

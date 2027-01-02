@@ -10,7 +10,7 @@ work=$(mktemp -d)
 pids=()
 trap 'kill "${pids[@]}" 2>/dev/null || true; rm -rf "$work"' EXIT
 
-for f in "$online"/reloaded/online/{lan,live}.c "$online/host.c" "$here/online_test.c"; do
+for f in "$online"/reloaded/online/{lan,live}.c "$online/host.c" "$here"/online_{test,name_test}.c; do
   gcc -std=gnu17 -O1 -g -I"$online" -include "$online/prelude.h" -c "$f" -o "$work/$(basename "$f").o"
 done
 for f in "$online"/{sessions,network}.cpp "$here"/online_{sessions,network}_test.cpp; do
@@ -19,6 +19,7 @@ done
 wait
 client="$work/lan.c.o $work/live.c.o $work/host.c.o"
 gcc "$work/online_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_test"
+gcc "$work/online_name_test.c.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_name_test"
 g++ "$work/online_sessions_test.cpp.o" "$work/sessions.cpp.o" $client -lssl -lcrypto -lpthread -lm -o "$work/online_sessions_test"
 g++ "$work"/{online_network_test,sessions,network}.cpp.o $client -lssl -lcrypto -lpthread -lm -o "$work/online_network_test"
 
@@ -42,6 +43,13 @@ net join 13114 & net_join=$!
 pids+=($net_join)
 timeout 60 "$work/online_sessions_test" https://localhost:18443 "$work/cert.pem" "$work/alone" 13094 || good=1
 run join 13084 || good=1
+# A tag that another player has gets a number; each tag has its account, which returns with it.
+name() { timeout 30 "$work/online_name_test" https://localhost:18443 "$work/cert.pem" "$work/name-$1" "$2"; }
+first=$(name a A12) second=$(name b A12) other=$(name a B34) back=$(name a A12) second_back=$(name b A12)
+echo "names: $first | $second | $other | $back | $second_back"
+id=${first%% *}
+[[ $first == "$id A12" && $second =~ ^[0-9A-F]{16}\ A12\ [0-9]{4}$ && $second != "$id "* ]] || good=1
+[[ $other =~ ^[0-9A-F]{16}\ B34$ && $other != "$id "* && $back == "$first" && $second_back == "$second" ]] || good=1
 for p in $host $net_host $net_join; do wait $p || good=1; done
 [ $good = 0 ] && echo "online test passed" || { echo "online test FAILED"; tail -40 "$work/server.log" | cut -c1-200; }
 exit $good

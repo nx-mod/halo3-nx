@@ -2,8 +2,11 @@
 #include "halo3_online.h"
 
 #include <atomic>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -45,7 +48,8 @@ using rex::u64;
 using rex::u8;
 
 bool g_running = false;
-std::string g_server, g_data, g_name;
+std::string g_server, g_data;
+char g_name[16];  // the player's service tag, once it is known
 
 template <typename T>
 T* At(u32 address) {
@@ -59,6 +63,39 @@ bool SignedIn() { return port_live_signed_in() != 0; }
 void RequestSignIn() {
   const int nothing = 0;
   port_live_post([](const void*) { port_live_startup(); }, &nothing, sizeof(nothing));
+}
+
+// The name online is the service tag the player has chosen in the game. The title has it once it has loaded the player's
+// profile; the last one is kept in a file, to sign in at the start. Each tag has an account, with its own ranks: a new tag
+// signs in to another one, from the next start.
+constexpr u32 kServiceTag = 0x831401E8 + 8 + 240;  // of the first player: 4 characters of 16 bits (the title's sub_8247D3C0)
+
+std::filesystem::path TagFile() { return std::filesystem::path(g_data) / "service_tag.txt"; }
+
+void WatchServiceTag(u32 now) {
+  static std::mutex mutex;
+  static std::string last, kept = g_name;
+  static u32 since = 0;
+  const std::unique_lock lock(mutex, std::try_to_lock);
+  if (!lock) return;
+  std::string tag;
+  for (u32 i = 0; i < 4; ++i) {
+    const u32 c = *At<Be<rex::u16>>(kServiceTag + i * 2);
+    if (!c) break;
+    if (c > 0x7F || !std::isalnum(int(c))) return;  // no name the server takes
+    tag += char(c);
+  }
+  if (tag != last) last = tag, since = now;
+  if (tag.empty() || tag == kept || now - since < 3000) return;  // not while a profile is being loaded
+  kept = tag;
+  std::ofstream(TagFile(), std::ios::trunc) << tag;
+  if (!g_name[0]) {
+    std::strncpy(g_name, tag.c_str(), sizeof(g_name) - 1);
+    REXLOG_INFO("[online] name: the service tag, {}", tag);
+    RequestSignIn();
+  } else {
+    REXLOG_INFO("[online] the service tag is now {}: its own account online, from the next start", tag);
+  }
 }
 
 constexpr u32 kSignInChanged = 0x0000000A;      // XN_SYS_SIGNINCHANGED
@@ -84,7 +121,8 @@ void Watch() {
   static std::atomic<u32> last{0};
   const bool is = SignedIn();
   const u32 now = port_lan_milliseconds();
-  if (!is && now - last.load() > 15000) {
+  WatchServiceTag(now);
+  if (!is && g_name[0] && now - last.load() > 15000) {
     last = now;
     port_live_auth_result result{};
     if (port_live_user_auth_result(0, port_live_user_generation(0), &result) && result.status != PORT_LIVE_AUTH_NONE) {
@@ -377,10 +415,9 @@ void StartThread(const char*) {}
 void Start() {
   const Settings& settings = GetSettings();
   g_server = settings.online_server.Get();
-  g_name = settings.online_name.Get();
   if (g_running || !settings.online.Get()) return;
-  if (g_server.empty() || g_name.empty()) {
-    REXLOG_WARN("[online] off: halo3.toml needs online_server and online_name");
+  if (g_server.empty()) {
+    REXLOG_WARN("[online] off: halo3.toml needs online_server");
     return;
   }
   const auto folder = rex::platform::GetExecutableFolder() / "online";
@@ -388,11 +425,12 @@ void Start() {
   std::filesystem::create_directories(folder, ec);
   g_data = folder.string();
   if (ec || !OpenSockets()) return;
+  std::ifstream(TagFile()).get(g_name, 5);
 
   halo3_online_config config{};
   config.server = g_server.c_str();
   config.data = g_data.c_str();
-  config.name = g_name.c_str();
+  config.name = g_name;
   config.version = HALO3_VERSION;
   config.roots = update::kRoots;
   config.roots_size = sizeof(update::kRoots);
@@ -422,8 +460,8 @@ void Start() {
     if (!call.before) REXLOG_ERROR("[online] the SDK has no {}", call.name);
   }
   g_running = true;
-  REXLOG_INFO("[online] on: {} as \"{}\"", g_server, g_name);
-  RequestSignIn();
+  REXLOG_INFO("[online] on: {} as {}", g_server, g_name[0] ? g_name : "the service tag, once the game has it");
+  if (g_name[0]) RequestSignIn();
 }
 
 void Stop() {
