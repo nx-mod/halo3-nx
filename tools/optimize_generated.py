@@ -787,15 +787,18 @@ def main():
     gen = sys.argv[sys.argv.index('--gen') + 1]
     began = time.time()
     names = sorted(n for n in os.listdir(gen) if re.match(r'[\w-]+_recomp\.\d+\.cpp$', n))
-    pch = [n for n in os.listdir(gen) if n.endswith('_pch.h')]
+    # The variants of a game share the header of the folder above theirs (docs/site/pages/codegen/variants.md of the SDK).
+    home = gen if any(n.endswith('_pch.h') for n in os.listdir(gen)) else os.path.dirname(os.path.abspath(gen))
+    pch = [n for n in os.listdir(home) if n.endswith('_pch.h')]
     if not names or len(pch) != 1:
         sys.exit('optimize_generated: no recompiled code in %s' % gen)
-    path = os.path.join(gen, pch[0])
+    path = os.path.join(home, pch[0])
+    header = pch[0][:-len('_pch.h')] + ('' if home == gen else '_' + os.path.basename(os.path.abspath(gen))) + '_registers.h'
     pch_text = open(path, encoding='utf-8').read()
-    if MARK in pch_text:
+    if '#include "%s"' % header in pch_text:
         print('optimize_generated: done already')
         return
-    new_pch = edit_pch(pch_text)
+    new_pch = pch_text if MARK in pch_text else edit_pch(pch_text)
     files, functions = {}, {}
     texts = {n: open(os.path.join(gen, n), encoding='utf-8').read() for n in names}
     sticky = any(re.search(r'\bvscr\b(?!\.sat \|=|\.nj\b)', t) for t in texts.values())
@@ -855,8 +858,7 @@ def main():
     for n, lines in files.items():
         with open(os.path.join(gen, n), 'w', encoding='utf-8', newline='\n') as o:
             o.write('\n'.join(lines))
-    header = pch[0][:-len('_pch.h')] + '_registers.h'
-    with open(os.path.join(gen, header), 'w', encoding='utf-8', newline='\n') as o:
+    with open(os.path.join(home, header), 'w', encoding='utf-8', newline='\n') as o:
         o.write('%s\n#pragma once\nextern "C" {\n' % MARK +
                 ''.join(signature(f) + ';\n' for f in unique.values() if f.rx) + '}\n')
     with open(path, 'w', encoding='utf-8', newline='\n') as o:      # last: it is what says the step is done

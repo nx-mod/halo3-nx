@@ -27,6 +27,8 @@ GEN = os.path.join(RAIZ, 'halo3', 'generated', 'default')
 def fuentes(juego):
     # The game folder (nfsmw/, halo3/, an edition tree) is the one that holds the generated folder.
     manifiestos = [os.path.join(juego, f) for f in sorted(os.listdir(juego)) if f.endswith('_manifest.toml')]
+    # What a game with variants tells the codegen of each (essentials/menu.toml).
+    manifiestos += [os.path.join(juego, f) for f in sorted(os.listdir(juego)) if f.endswith('.toml') and os.path.isdir(os.path.join(juego, 'generated', f[:-5]))]
     return [os.path.join(juego, 'src'), os.path.join(RAIZ, 'sdk', 'src'), os.path.join(RAIZ, 'sdk', 'include'),
             os.path.join(juego, 'overrides.toml'), os.path.join(juego, 'huecos.toml'), *manifiestos,
             os.path.join(juego, 'CMakeLists.txt')]
@@ -57,8 +59,8 @@ def main():
         con_gancho = set(open(sys.argv[sys.argv.index('--enganchadas') + 1], encoding='utf-8').read().split())
     else:
         con_gancho = enganchadas(os.path.dirname(os.path.dirname(os.path.abspath(gen))))
-    llamada = re.compile(r'(?<![\w])sub_([0-9A-F]{8})\(ctx, base\);')
-    directa = re.compile(r'__imp__sub_([0-9A-F]{8})\(ctx, base\);')
+    llamada = re.compile(r'\b(?!__imp__)((?:[a-z]\w*?_)?sub_)([0-9A-F]{8})\(ctx, base\);')  # a variant's name goes in front of its functions
+    directa = re.compile(r'__imp__((?:[a-z]\w*?_)?sub_)([0-9A-F]{8})\(ctx, base\);')
     cambiadas = 0
     ficheros = 0
     for f in sorted(os.listdir(gen)):
@@ -67,10 +69,10 @@ def main():
         ruta = os.path.join(gen, f)
         texto = open(ruta, encoding='utf-8').read()
         if deshacer:
-            nuevo, n = directa.subn(lambda m: 'sub_%s(ctx, base);' % m.group(1), texto)
+            nuevo, n = directa.subn(lambda m: '%s%s(ctx, base);' % m.groups(), texto)
         else:
             def cambiar(m):
-                return m.group(0) if 'sub_' + m.group(1) in con_gancho else '__imp__sub_%s(ctx, base);' % m.group(1)
+                return m.group(0) if 'sub_' + m.group(2) in con_gancho else '__imp__%s%s(ctx, base);' % m.groups()
             nuevo = llamada.sub(cambiar, texto)
             n = len(llamada.findall(texto)) - len(llamada.findall(nuevo))
         if nuevo != texto:
