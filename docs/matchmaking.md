@@ -18,6 +18,7 @@ So a longer wait helps: others have to be in the **same playlist** at the **same
 | Population | Players in that playlist, from a file on the server; it can be old |
 | Games Found: 0 | The server gave no lobby that you can join |
 | Playlist not available | The playlists have not loaded: go back and try again |
+| All downloadable maps needed | The playlist uses maps that are not on the disc. This port cannot install them yet: choose another playlist |
 | Sign in to Xbox LIVE | Not connected: check `online` and `online_server` |
 
 ## Why you may see players and not meet them
