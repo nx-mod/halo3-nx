@@ -4,7 +4,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 # The version of the port: a release is the tag v<version>, and the updater compares it with this one.
-set(HALO3_VERSION "1.0.3")
+set(HALO3_VERSION "1.0.4")
 project(halo3 VERSION ${HALO3_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
