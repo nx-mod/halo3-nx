@@ -27,6 +27,9 @@ new=$(sed -n '/^## New/,/^## /{/^## /d;/^$/d;p}' "$notes")
     fail "the \"## New\" section of $notes must be 1 to 20 items of up to 74 characters"
 [ -s "$nro" ] || fail "$nro is not built"
 grep -qaF "You have v$version." "$nro" || fail "$nro is not version $version: build it again"
+# Halo 3's links go to the latest release; the other games' have the version in them.
+[ "$game" = halo3 ] || ! grep -oE "releases/tag/$prefix[0-9.]+" README.md | grep -qvx "releases/tag/$tag" ||
+    fail "README.md links to another version of $game: change it to $tag and push"
 git diff --quiet HEAD -- . ':!sdk' || fail "there are changes that are not committed"
 commit=$(git rev-parse HEAD)
 [ "$(git ls-remote "https://github.com/$repo" refs/heads/switch | cut -f1)" = "$commit" ] || fail "switch on GitHub is not $commit: push first"

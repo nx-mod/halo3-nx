@@ -16,8 +16,8 @@ deko3d renderer.
 | Game | Your disc | State |
 | --- | --- | --- |
 | [Halo 3](#halo-3) | Halo 3 | Playable, in progress: [download](https://github.com/nx-mod/halo3-nx/releases/latest) |
-| [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission: [download](https://github.com/nx-mod/halo3-nx/releases?q=odst-v) |
-| [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match: [download](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v) |
+| [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission: [download](https://github.com/nx-mod/halo3-nx/releases/tag/odst-v1.0.0) |
+| [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match: [download](https://github.com/nx-mod/halo3-nx/releases/tag/mythic-v1.0.0) |
 
 Each is a program of its own, with its own version and [releases](https://github.com/nx-mod/halo3-nx/releases): `v…` is Halo 3,
 `odst-v…` ODST and `mythic-v…` Mythic. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
@@ -51,7 +51,7 @@ normal clocks, the first mission runs at about 20 frames/s. Later missions have 
 
 ![The streets of New Mombasa](docs/images/odst-streets.jpg)
 
-[Download](https://github.com/nx-mod/halo3-nx/releases?q=odst-v): installed [like Halo 3](#install), with the `.iso` of disc 1 in `switch/odst-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
+[Download](https://github.com/nx-mod/halo3-nx/releases/tag/odst-v1.0.0): installed [like Halo 3](#install), with the `.iso` of disc 1 in `switch/odst-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 
 ## Halo 3: Mythic
 
@@ -62,7 +62,7 @@ The second disc of ODST: Halo 3's multiplayer with all 24 maps. Early: the menu 
 
 ![Last Resort in Mythic](docs/images/mythic-last-resort.jpg)
 
-[Download](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v): installed [like Halo 3](#install), with the `.iso` of disc 2 in `switch/mythic-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
+[Download](https://github.com/nx-mod/halo3-nx/releases/tag/mythic-v1.0.0): installed [like Halo 3](#install), with the `.iso` of disc 2 in `switch/mythic-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 Its 13 extra maps can also go into Halo 3, where Foundry has been tried: [how to add them](docs/dlc.md).
 
 ## Install
@@ -72,8 +72,8 @@ The steps are for Halo 3. ODST and Mythic go the same way, with their own names:
 | Game | Download | Folder on the SD card | Your disc |
 | --- | --- | --- | --- |
 | Halo 3 | [`halo3-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases/latest) | `switch/halo3-nx/` | Halo 3: title `4D5307E6`, media ID `699E0227` |
-| Halo 3: ODST | [`odst-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases?q=odst-v) | `switch/odst-nx/` | ODST, disc 1: title `4D530877`, media ID `2299898F` |
-| Halo 3: Mythic | [`mythic-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v) | `switch/mythic-nx/` | ODST, disc 2: title `4D5307E6`, media ID `00D91BBA` |
+| Halo 3: ODST | [`odst-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases/tag/odst-v1.0.0) | `switch/odst-nx/` | ODST, disc 1: title `4D530877`, media ID `2299898F` |
+| Halo 3: Mythic | [`mythic-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases/tag/mythic-v1.0.0) | `switch/mythic-nx/` | ODST, disc 2: title `4D5307E6`, media ID `00D91BBA` |
 
 You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an `.iso`, and about 7 GB free on the SD card
 (14 GB while the game is copied out of the `.iso`).
