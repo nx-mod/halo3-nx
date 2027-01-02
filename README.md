@@ -142,7 +142,7 @@ The account it makes is kept in `online/`, beside the game: do not share that fo
 | Folder | Contents |
 | --- | --- |
 | `halo3/` | The game: manifest, codegen fixes, hooks, graphics glue, CMake project |
-| `odst/`, `mythic/` | Halo 3: ODST and its second disc, in the making: not playable yet |
+| `odst/`, `mythic/` | Halo 3: ODST, playable but rough, and its second disc, not tried yet; no downloads so far |
 | `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): [ReXGlue](https://github.com/rexglue/rexglue-sdk) + Horizon (Switch) layer + deko3d renderer |
 | `shaders/` | Xenos shader translator |
 | `tools/` | Codegen and build scripts |

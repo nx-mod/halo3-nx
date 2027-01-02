@@ -94,12 +94,13 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 
 ## Other games
 
-- **Halo 3: ODST** (`odst/`) and **Halo 3: Mythic** (`mythic/`, ODST's second disc), their own games beside `halo3/`, with the same
-  SDK and renderer. ODST's first launch started the graphics, the sound and its audio libraries, then stopped at a function the
-  translation had missed (now added). Mythic is translated and has not been built.
-- **Left out of both for now**: online play, the updater, and Halo 3's faster byte order, mixer and map unpacking
-  (`halo3/src/halo3_byte_order.cpp`, `halo3_mixer.cpp`, `halo3_unpack.cpp`), whose functions must be found in their code.
-  `tools/map_addresses.py` did not find ODST's mixing loop or unpacking; Mythic has 97 % of Halo 3's functions.
+- **Halo 3: ODST** (`odst/`) plays: menu, cutscenes and the first mission, looking right, at about 20 frames/s in handheld, where a
+  frame takes the GPU 44 to 51 ms. The sound stuttered throughout (up to 70 % of it came too late): the mixer's two functions are now
+  Halo 3's (`halo3/src/halo3_mixer.h`), to hear on the console. The thin bright outline of Halo 3's models is there too.
+- **Halo 3: Mythic** (`mythic/`, ODST's second disc) is translated, not run yet.
+- **Left out of both for now**: online play, the updater, and Halo 3's faster byte order and map unpacking
+  (`halo3/src/halo3_byte_order.cpp`, `halo3_unpack.cpp`). `tools/map_addresses.py` finds all their functions in Mythic, and most of
+  the byte order's in ODST.
 - Mythic's 13 extra maps also go into Halo 3 itself ([docs/dlc.md](docs/dlc.md)).
 
 ## For players

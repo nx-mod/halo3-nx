@@ -17,6 +17,7 @@ rexglue_project(mythic OUTPUT_DIR generated/default)
 set(HALO3_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../halo3")
 set(MYTHIC_SOURCES
     src/main.cpp
+    src/mythic_mixer.cpp
     ${HALO3_DIR}/src/halo3_settings.cpp
     ${HALO3_DIR}/src/halo3_gpu.cpp
     ${HALO3_DIR}/src/halo3_shaders.cpp
