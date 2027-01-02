@@ -18,6 +18,7 @@ So **search for a few minutes without backing out**: that closes your lobby. Oth
 | --- | --- |
 | Population | Players in that playlist, you included, also those in a match already |
 | Games Found: 0 | The server gave no lobby that you can join |
+| Not enough players | The search ran out of time without a match. Nobody free was in that playlist: search again, or try another |
 | Playlist not available | The playlists have not loaded: go back and try again |
 | All downloadable maps needed | The playlist uses some of the 13 maps that are not on the Halo 3 disc, but on ODST's second disc. [How to add them](dlc.md), untested; the game may still let you search without them |
 | Sign in to Xbox LIVE | Not connected: check `online` and `online_server` |
