@@ -17,7 +17,7 @@ deko3d renderer.
 | --- | --- | --- |
 | [Halo 3](#halo-3) | Halo 3 | Playable, in progress: [download](https://github.com/nx-mod/halo3-nx/releases/latest) |
 | [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission: [download](https://github.com/nx-mod/halo3-nx/releases?q=odst-v) |
-| [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match, no download yet |
+| [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match: [download](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v) |
 
 Each is a program of its own, with its own version and [releases](https://github.com/nx-mod/halo3-nx/releases): `v…` is Halo 3,
 `odst-v…` ODST and `mythic-v…` Mythic. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
@@ -56,14 +56,13 @@ normal clocks, the first mission runs at about 20 frames/s. Later missions have 
 ## Halo 3: Mythic
 
 The second disc of ODST: Halo 3's multiplayer with all 24 maps. Early: the menu and a match on Last Resort run, at about 16 to
-27 frames/s on the first run, while it prepares its shaders. The sound stutters, and the
-menu is too blurred below its top quarter.
+27 frames/s on the first run, while it prepares its shaders. Most maps have not been tried.
 
 ![The main menu of Mythic](docs/images/mythic-menu.jpg)
 
 ![Last Resort in Mythic](docs/images/mythic-last-resort.jpg)
 
-There is no download yet. To build it from your own disc 2: [docs/building.md](docs/building.md#the-other-games).
+[Download](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v): installed [like Halo 3](#install), with the `.iso` of disc 2 in `switch/mythic-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 Its 13 extra maps can also go into Halo 3, where Foundry has been tried: [how to add them](docs/dlc.md).
 
 ## Install
