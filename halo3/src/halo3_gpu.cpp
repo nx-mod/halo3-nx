@@ -482,7 +482,15 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   // The same from big-endian words in one piece, four at a time: nearly all the runs come this way.
   void EscribirConstantes(uint32_t index, uint32_t n, const uint8_t* origen) {
     if (index < 0x4000 || uint64_t(index) + n > 0x4800) {
+      // From 0x2000 on, a register written again as it was does nothing: those are passed over together.
+      const bool skips = index >= 0x2000 && uint64_t(index) + n <= kRegisterCount;
       for (uint32_t i = 0; i < n; ++i) {
+        if (skips) {
+          i += halo3::LeadingSame(registers_.data() + index + i, origen + size_t(i) * 4, n - i);
+          if (i == n) {
+            break;
+          }
+        }
         EscribirRegistro(index + i, halo3::LeerBE(origen + size_t(i) * 4));
       }
       return;
@@ -723,6 +731,10 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       case 0: {
         const uint32_t index = packet & 0x7FFF;
         const bool one_register = (packet >> 15) & 0x1;
+        if (!one_register && count > 1) {
+          EscribirConstantes(index, count, data);
+          break;
+        }
         for (uint32_t i = 0; i < count; ++i) {
           EscribirRegistro(one_register ? index : index + i, data.Read());
         }

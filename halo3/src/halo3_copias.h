@@ -1,6 +1,6 @@
 // halo3 - the two copies the command ring makes most: runs of shader constants and shader microcode, both big-endian in
 // guest memory and host order here. They also say whether anything changed, which is what lets the renderer skip work.
-// Alone in a header so tools/pruebas/halo3_copias_test.cpp can check them against the plain loops.
+// Alone in a header so tools/tests/ring_copies_test.cpp can check them against the plain loops.
 
 #pragma once
 
@@ -24,6 +24,23 @@ inline uint32_t LeerBE(const uint8_t* p) {
   uint32_t v;
   std::memcpy(&v, p, sizeof(v));
   return std::byteswap(v);
+}
+
+// How many of n big-endian words, from the first, are what `registers` already holds.
+inline uint32_t LeadingSame(const uint32_t* registers, const uint8_t* source, uint32_t n) {
+  uint32_t i = 0;
+#if defined(__aarch64__)
+  for (; i + 4 <= n; i += 4) {
+    const uint32x4_t v = vreinterpretq_u32_u8(vrev32q_u8(vld1q_u8(source + size_t(i) * 4)));
+    if (vmaxvq_u32(veorq_u32(v, vld1q_u32(registers + i))) != 0) {
+      break;
+    }
+  }
+#endif
+  while (i < n && registers[i] == LeerBE(source + size_t(i) * 4)) {
+    ++i;
+  }
+  return i;
 }
 
 // Copies n words to `etapa` (the 1,024 words of one stage's constants) from word `primera` on. Each constant register (4
