@@ -98,8 +98,8 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 ## Other games
 
 - **Halo 3: ODST** (`odst/`) plays: menu, cutscenes and the first mission, looking right, at about 20 frames/s in handheld, where a
-  frame takes the GPU 44 to 51 ms. The thin bright outline of Halo 3's models is there too. To see on the console: the sound with Halo
-  3's mixer, its 9 compiled particle programs, online play, and the VISR.
+  frame takes the GPU 44 to 51 ms. The thin bright outline of Halo 3's models is there too. With Halo 3's mixer no
+  sound came late in a run of 5 minutes. To see on the console: online play, and the VISR.
 - **Halo 3: Mythic** (`mythic/`, ODST's second disc) plays: the menu and a match on Last Resort, at 16 to 27 frames/s in its first runs,
   while it made its shaders.
 - **The menu's strips**: the scene of the menu comes in four strips of 160 rows, and the depth of each went into a texture of its own.

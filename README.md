@@ -16,7 +16,7 @@ deko3d renderer.
 | Game | Your disc | State |
 | --- | --- | --- |
 | [Halo 3](#halo-3) | Halo 3 | Playable, in progress: [download](https://github.com/nx-mod/halo3-nx/releases/latest) |
-| [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission, no download yet |
+| [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission: [download](https://github.com/nx-mod/halo3-nx/releases?q=odst-v) |
 | [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match, no download yet |
 
 Each is a program of its own, with its own version and [releases](https://github.com/nx-mod/halo3-nx/releases): `v…` is Halo 3,
@@ -45,13 +45,13 @@ The game never changes the console's clocks. Some effects are still missing or w
 ## Halo 3: ODST
 
 Early, and already playing: the menu, the cutscenes and the first mission are drawn as they should be. In handheld, at the console's
-normal clocks, the first mission runs at about 20 frames/s, and the sound stutters.
+normal clocks, the first mission runs at about 20 frames/s. Later missions have not been tried.
 
 ![The main menu of ODST](docs/images/odst-menu.jpg)
 
 ![The streets of New Mombasa](docs/images/odst-streets.jpg)
 
-There is no download yet. To build it from your own disc 1: [docs/building.md](docs/building.md#the-other-games).
+[Download](https://github.com/nx-mod/halo3-nx/releases?q=odst-v): installed [like Halo 3](#install), with the `.iso` of disc 1 in `switch/odst-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 
 ## Halo 3: Mythic
 
