@@ -364,6 +364,10 @@ void ShaderRecompiler::recompile(const VertexFetchInstruction& instr, uint32_t a
     cerrarSiEscribePredicado(marcaPredicado);
 }
 
+#ifdef XENOS_GLSL
+static constexpr uint32_t kMipSoloBase = 2;  // xenos::TextureFilter::kBaseMap; 3 leaves it to the fetch constant
+#endif
+
 void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicubic)
 {
 #ifdef XENOS_GLSL
@@ -393,6 +397,19 @@ void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicu
             out += ";\n";
         }
         printDstSwizzle01(instr.dstRegister, instr.dstSwizzle);
+        cerrarSiEscribePredicado(marca);
+        return;
+    }
+    // setTexLOD: the level the fetches after it ask for (HLSL's tex2Dlod). Halo 3 blurs its reflections with it.
+    if (instr.opcode == FetchOpcode::SetTextureLod)
+    {
+        if (instr.isPredicated)
+            abrirPredicado(instr.predCondition);
+        else
+            cerrarPredicado();
+        const size_t marca = out.size();
+        indent();
+        println("xeLod = r{}.{};", instr.srcRegister, SWIZZLES[instr.srcSwizzle & 0x3]);
         cerrarSiEscribePredicado(marca);
         return;
     }
@@ -525,6 +542,31 @@ void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicu
 
     out += dimension;
 
+#ifdef XENOS_GLSL
+    // The level of detail, as Xenia: the register's (setTexLOD) and the instruction's bias, on top of the computed one
+    // in a pixel shader or alone. A fetch that asks for neither keeps the plain form.
+    std::string nivel;
+    bool explicito = false;
+    if (instr.opcode == FetchOpcode::TextureFetch)
+    {
+        const bool calculado = isPixelShader && (instr.useCompLod || instr.useRegGradients);
+        explicito = !calculado;
+        if (instr.useRegLod && (!instr.useCompLod || calculado))
+            nivel = "xeLod";
+        if (instr.lodBias)
+            nivel += fmt::format("{}{:.4f}", nivel.empty() ? "" : " + ", instr.lodBias / 16.0f);
+        if (instr.mipFilter == kMipSoloBase)  // the instruction's own filter: the base level only
+        {
+            nivel = "0.0";
+            explicito = true;
+        }
+        if (explicito && nivel.empty() && isPixelShader)
+            nivel = "0.0";
+        if (!nivel.empty())
+            out += explicito ? "Lod" : "Bias";
+    }
+#endif
+
 #ifdef UNLEASHED_RECOMP
     if (bicubic)
         out += "Bicubic";
@@ -557,6 +599,10 @@ void ShaderRecompiler::recompile(const TextureFetchInstruction& instr, bool bicu
         out += ", cubeMapData";
         break;
     }
+#ifdef XENOS_GLSL
+    if (!nivel.empty())
+        print(", {}", nivel);
+#endif
 
     out += ").";
 
@@ -2181,6 +2227,7 @@ void ShaderRecompiler::recompile(const uint8_t* shaderData, const std::string_vi
     if (!isPixelShader)
         out += "\tfloat4 xeA = float4(0.0), xeM0 = float4(0.0), xeM1 = float4(0.0), xeM2 = float4(0.0), "
                "xeM3 = float4(0.0), xeM4 = float4(0.0);\n\tuint xeEscritos = 0u;\n";
+    out += "\tfloat xeLod = 0.0;\n";
 #endif
 #else
     out += "\tfloat4 oDescartado = 0.0;\n";

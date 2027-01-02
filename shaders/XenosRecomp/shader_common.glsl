@@ -250,6 +250,25 @@ vec4 tfetch2D(sampler2D t, int s, vec2 uv, vec2 offset, vec2 invSize) {
   vec2 d = (g_SpecConstants() & SPEC_CONSTANT_INV_TAMANO_TEX) != 0u ? offset * invSize : offset / vec2(textureSize(t, 0));
   return xeno_signos(XENO_MUESTRA(t, uv + d), s);
 }
+// With a level: Lod takes it as given, Bias adds it to the one the GPU works out (pixel shaders only).
+#ifdef HALO3_VS
+#define XENO_SESGO(t, c, n) textureLod(t, c, n)
+#else
+#define XENO_SESGO(t, c, n) texture(t, c, n)
+#endif
+vec2 xeno_desplazada(sampler2D t, vec2 uv, vec2 offset, vec2 invSize) {
+  return uv + ((g_SpecConstants() & SPEC_CONSTANT_INV_TAMANO_TEX) != 0u ? offset * invSize : offset / vec2(textureSize(t, 0)));
+}
+vec4 tfetch2DLod(sampler2D t, int s, vec2 uv, vec2 offset, vec2 invSize, float n) {
+  return xeno_signos(textureLod(t, xeno_desplazada(t, uv, offset, invSize), n), s);
+}
+vec4 tfetch2DBias(sampler2D t, int s, vec2 uv, vec2 offset, vec2 invSize, float n) {
+  return xeno_signos(XENO_SESGO(t, xeno_desplazada(t, uv, offset, invSize), n), s);
+}
+vec4 tfetch1DLod(sampler2D t, int s, float u, float n) { return xeno_signos(textureLod(t, vec2(u, 0.5), n), s); }
+vec4 tfetch1DBias(sampler2D t, int s, float u, float n) { return xeno_signos(XENO_SESGO(t, vec2(u, 0.5), n), s); }
+vec4 tfetch3DLod(sampler3D t, int s, vec3 uvw, float n) { return xeno_signos(textureLod(t, uvw, n), s); }
+vec4 tfetch3DBias(sampler3D t, int s, vec3 uvw, float n) { return xeno_signos(XENO_SESGO(t, uvw, n), s); }
 vec4 getWeights2D(sampler2D t, int s, vec2 uv, vec2 offset, vec2 invSize) {
   vec2 f = fract(uv * vec2(textureSize(t, 0)) + offset - 0.5);
   return vec4(isnan(uv.x) ? 0.0 : f.x, isnan(uv.y) ? 0.0 : f.y, 0.0, 0.0);
@@ -273,6 +292,12 @@ vec3 xeno_cubo_direccion(float indice, CubeMapData c) {
 }
 vec4 tfetchCube(samplerCube t, int s, vec3 uvw, inout CubeMapData c) {
   return xeno_signos(XENO_MUESTRA(t, xeno_cubo_direccion(uvw.z, c)), s);
+}
+vec4 tfetchCubeLod(samplerCube t, int s, vec3 uvw, inout CubeMapData c, float n) {
+  return xeno_signos(textureLod(t, xeno_cubo_direccion(uvw.z, c), n), s);
+}
+vec4 tfetchCubeBias(samplerCube t, int s, vec3 uvw, inout CubeMapData c, float n) {
+  return xeno_signos(XENO_SESGO(t, xeno_cubo_direccion(uvw.z, c), n), s);
 }
 // The bilinear weights on the face the direction lands on (getWeights on a cube map).
 vec4 getWeightsCube(samplerCube t, int s, vec3 uvw, inout CubeMapData c) {

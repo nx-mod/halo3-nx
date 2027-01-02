@@ -1,11 +1,57 @@
-// halo3 - XAudio's mixing loop in NEON.
+// halo3 - XAudio's mixing loop in NEON, and the wait between its two threads.
 //
 // The recompiled function keeps every step of its loop in the guest context (memory), and near the waterfall, with
 // about 44 voices, the two mixing threads took half of the game's three cores. Same arithmetic, so the same samples.
 
 #include "generated/default/halo3_pch.h"  // REX_RAW_ADDR
 
+#include <atomic>
+#include <bit>
+
+#include <rex/platform.h>
 #include <rex/ppc/hook.h>
+
+#include "halo3_mixer_barrier.h"
+#include "halo3_settings.h"
+
+#if REX_PLATFORM_SWITCH
+// sdk/src/base/switch/threading_switch.cpp
+extern "C" bool RexSwitchKeepCurrentThreadOnCores(uint64_t mask, int preferred);
+extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);
+#endif
+
+// sub_826C61C8(mixer r3, word r4): each mixing thread waits here for the others, several times per 5.33 ms of sound.
+// The word at +304 says whether there is more than one; those at +308 to +328, which hardware threads take part.
+REX_HOOK_RAW(sub_826C61C8) {
+  const uint8_t* const mixer = REX_RAW_ADDR(ctx.r3.u32);
+  const auto field = [mixer](uint32_t offset) {
+    return std::byteswap(*reinterpret_cast<const volatile uint32_t*>(mixer + offset));
+  };
+  if (!field(304)) {
+    return;
+  }
+#if REX_PLATFORM_SWITCH
+  // Only mixing threads come here, so each takes its priority the first time: at the game threads' it waited for a core,
+  // and with all three busy 5.33 ms of sound took 14 ms (crackle, late voices).
+  static thread_local bool placed = false;
+  if (!placed) {
+    placed = true;
+    if (const int32_t priority = halo3::GetSettings().mezcla_prioridad.Get(); priority >= 0x2B && priority <= 0x3B) {
+      RexSwitchSetCurrentThreadPriorityOk(priority);
+    }
+    static std::atomic<int> mixers{0};  // core 2 is the ring thread's; one on each of the others, to begin with
+    RexSwitchKeepCurrentThreadOnCores(0b011, mixers.fetch_add(1, std::memory_order_relaxed) & 1);
+  }
+#endif
+  uint64_t everyone = 0;  // as in memory: the byte of hardware thread n is byte n of the word
+  for (uint32_t n = 0; n < 6; ++n) {
+    if (field(308 + n * 4)) {
+      everyone |= uint64_t(1) << (n * 8);
+    }
+  }
+  static halo3::MixerBarrier barrier;
+  barrier.Arrive(REX_RAW_ADDR(ctx.r4.u32), *REX_RAW_ADDR(ctx.r13.u32 + 268), everyone);
+}
 
 #if defined(__aarch64__)
 #include <arm_neon.h>

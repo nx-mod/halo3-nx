@@ -9,8 +9,13 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `fetch_thirdparty.py` | Fetches the SDK's third-party sources |
 | `release.sh` | Checks and publishes a release, in the form the updater reads |
 | `particles.sh` | Compiles the disc's particle programs to C++ (`halo3/generated/particles.inc`) |
+| `hot_functions.py` | From recordings of slow frames, the order the linker puts the most used functions in (`halo3/hot_functions.ld`) |
 | `tests/halo3_config_test.cpp` | Tests of adding new settings to a player's `halo3.toml` |
 | `tests/halo3_update_test.cpp` | Tests of the updater's parts that need no console |
+| `tests/particles_test.sh` | The compiled particle programs against the interpreter, bit for bit |
+| `tests/equalizer_test.cpp` | The rewritten equalizer against the plain one: the same bits |
+| `tests/online_test.sh <server folder>` | Online play between two programs, through a local copy of Halo 3 Reloaded's server |
+| `tests/unpack_test.cpp` | The rewritten map unpacking against a plain one, on data packed by zlib |
 | `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` and `optimize_generated.py` on the game and on its audio DLLs (`OPTIMIZE=0`: the first, and `guest_memory.py`) |
 | `optimize_generated.py` | Optimizes the generated code with an analysis of the whole program: guest registers as locals, arguments and results in ARM registers, single-precision operations in 32 bits, displaced addresses. Same results |
 | `llamadas_directas.py` ("direct calls") | Turns calls between recompiled functions without a hook into direct calls |

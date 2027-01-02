@@ -10,6 +10,16 @@ motion_blur = true
 # When the console is online, ask at the start whether to install a newer version of this port
 auto_update = true
 
+# Online play: IN TESTING, NOT PLAYABLE YET. It uses the console's Internet connection: on a console with custom firmware
+# that can get it banned by Nintendo
+online = false
+
+# The game server, https://... (see the README)
+online_server = ""
+
+# Your name there, seen by everyone: up to 15 letters, digits and spaces, a letter first
+online_name = ""
+
 [apu]
 # Mute all sound
 mute = false

@@ -197,3 +197,24 @@ tables. In busy moments, `ff_mdct_init`, the split-radix permutation and the sin
 the XMA thread. Now FFmpeg's FFT and MDCT code keeps the bit-reversal table and the twiddle factors in a cache, so
 they are built only once. That removed the cost. The change is in `sdk/thirdparty/FFmpeg/libavcodec/fft_template.c`
 and `mdct_template.c`, in the parts marked `NFSMW`.
+
+## XMA decoding and mixing in Halo 3's fights
+
+Sound runs above the game's own threads, so in a fight every millisecond it takes is one the game does not get. Four
+changes, none of which changes a sample:
+
+- **A direct way into the decoder.** `ff_xmaframes_decode` (`sdk/switch/overlay/FFmpeg/libavcodec/wmaprodec.c`) decodes a
+  frame from the XMA context's own buffer and hands out the decoder's samples, without packets, frames, allocations or
+  copies. Codes are read from a 64-bit window kept in a register, and the volume of each band comes from a table. On
+  12,000 frames from the game's maps: 25 us a frame before, 16 after, on a phone's small core, with the same output bit
+  for bit.
+- **A new sound keeps the open decoder** if its rate and channels are the same (`ff_xmaframes_restart`). Opening one
+  cleared half a megabyte and built every table again, while another thread could be reading them.
+- **The mixers sleep while they wait for each other** (`sub_826C61C8` in `halo3_mixer.cpp`), and the last to arrive wakes
+  the other. They used to look again every 20 us.
+
+- **The equalizer** (Waves' Q10, `sub_8B910090` in `halo3_equalizer.cpp`, by Guilma) runs up to three filters at once, each one
+  sample behind the one before: a filter needs its last result, so one alone mostly waits. Same bits
+  (`tools/tests/equalizer_test.cpp`).
+
+The decoder's thread also stopped looking at all 320 contexts before each sleep: on the Switch every start leaves a mark.

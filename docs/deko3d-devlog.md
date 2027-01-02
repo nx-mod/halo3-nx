@@ -417,6 +417,12 @@ Neither has been measured on the console yet.
 water in view. `WaterPatchesOffscreen` leaves out the patches past one side of the screen, with a margin wider than the waves, before
 their triangles are made; the triangles of the rest go in columns four wide, which the GPU's vertex reuse prefers.
 
+**Halo 3's missing water.** `Dibujar` prepared and bound textures for the pixel shader only. The water's vertex shader has
+three of its own (slots 21 to 23: ripples, waves, their strength), which were never bound since the first water build. Read as
+zero, the waves put the surface half a wave too low: hidden under the bed where the water is shallow, fine where it is deep. A
+vertex shader's textures are now prepared the same way and bound to its stage, after a Primitives barrier when one was drawn by
+the GPU. Ten of the disc's 303 vertex shaders sample textures. Not on the console yet.
+
 **Signed textures.** A draw's sign words (bytes 512-639) are now constants in the pixel shader (`ShaderDe`'s `signos`):
 choosing the conversion for each pixel was up to half of the code of the ground's shaders. The version that reads them
 draws until the new one is compiled, last in the queue. Not measured on the console yet.
@@ -438,7 +444,36 @@ Log: `resolved texture`. Not on the console yet.
 every draw. Now there is one copy for any number of points, each program's code lies together, and what the last draws used is
 loaded at the start of the next one (`PrefetchExport`). Same output on all nine programs. On a phone, with the caches emptied
 before each draw: 37 to 17 us on a fast core, 99 to 65 us on a small one. `particles.inc` has to be generated again
-(`tools/particles.sh`). Not on the console yet.
+(`tools/particles.sh`).
+
+On the console a draw still cost about 87 us plus 1.2 us a point. Steps that always run together are now joined (`JoinSteps`: 180
+to 65 in the largest program), the vertex fetches of a step read each vertex once (`GroupFetches`), and constants load a register
+at a time. Same output on all nine programs; on a phone's small core, 50 to 40 us for 14 points. Compiled format 3: generate
+`particles.inc` again. Not on the console yet.
+
+`tools/particles.sh` found no particle program in Halo 3's levels: the extractor took each shader's code from right after its
+header, but a map keeps it in a pool elsewhere, and `xargs` split the list in runs that overwrote each other. Both fixed: all
+nine programs come out of the disc.
+
+**From Guilma's fork** (2027-01-01). Not on the console yet:
+
+- **Lighter shaders** (`gpu.deko.lighter_shaders`), the same image: a vertex shader writes only the components its pixel shader
+  reads (`ReadInputs`, `CutOutputs`), constants are read without testing their index (`kSpecLean`: the buffer has its exact size and
+  the hardware gives 0 past it), and factors that are 1 go (`kSpecPlainTargets`). Counted by Guilma in a frame of the first level:
+  10 % fewer instructions a pixel, 9 % a vertex. The general versions draw until these are compiled.
+- **The level a fetch asks for** (`setTexLOD`, LOD and bias) is followed. The shader prelude changed: every shader compiles again.
+- **`DeferDepthClear`** takes the 4x surfaces Direct3D clears through, which it refused: it had never acted.
+- **Textures** keep a first level the game lets go for a while (`gpu.deko.keep_whole_textures`), and end at their last level that is
+  in memory: the water's ripples faded into black squares. Both found by halo-3-recomp.
+- **Shorter particle programs**: values nobody reads are left out (`Vidas`), long functions are called instead of copied. Joined with
+  `JoinSteps` and `GroupFetches` above: the flush before an alloc is a run that reads every export. Compiled format 4. Same
+  memory as the interpreter in 540 made-up draws (`tools/tests/particles_test.sh`).
+
+**The main thread in fights.** Below 20 FPS the GPU waits for the game: about 52 ms of its main thread a frame, in hundreds of
+functions, none above 4 %. They lay over some 680 pages of a 36 MB program. `halo3/hot_functions.ld`, made by
+`tools/hot_functions.py` from the recordings of slow frames, has the linker put them together at the start. The recorder now writes
+every address it saw (`more pc`), for a better list. In a trial link the main thread's 1032 listed functions went from 1198 pages
+to 536. Not on the console yet.
 
 **Plants, texture sizes, booleans.** `CullPlants` leaves out plants out of view or faded away. `UseSentSizes` takes texture
 sizes from constants instead of asking the texture. `BakeBooleans` compiles a pixel shader for the boolean constants it is

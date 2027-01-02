@@ -25,6 +25,13 @@ class Settings final : public rex::SettingOwner {
   REX_SETTING(bool, auto_update, true,
               "Switch: at the start, when the console is online, offer a newer release of this port (halo3_update.cpp)",
               kInitOnly);
+  REX_SETTING(bool, online, false,
+              "Play with others over the Internet, on online_server. Your console's connection is used: with a changed "
+              "system Nintendo can ban it from its own services",
+              kInitOnly);
+  REX_SETTING(std::string, online_server, "", "Address of the game server: https://...", kInitOnly);
+  REX_SETTING(std::string, online_name, "",
+              "Your name there, seen by everyone: up to 15 letters, digits and spaces, a letter first", kInitOnly);
   REX_SETTING(bool, tiras_de_una, false,
               "Draw the main menu's four tiling strips once, at full height (halo3_tiras.h); false = one by one");
   // The game shows a finished frame at the next vblank. On a console that keeps up that is right; here a frame that is

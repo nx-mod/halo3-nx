@@ -8,10 +8,14 @@ This is the first step of the shader library (see shaders/README.md and halo3/PO
 nfsmw_buscar_contenedores, for the newer format, and reading the maps either from a game folder or straight out of
 the disc image.
 
-A signature with header sizes that make sense is a candidate, not a validated shader: the translator checks each
-one again. The same container appears in many maps, so each distinct container is written once, named in the order
-first found (p_000000.bin, v_000001.bin, one counter for both kinds) with its first source in procedencia.tsv. The
-scan order (the maps sorted by name) must not change, or the names change.
+A map keeps only the headers in its tag data. The code they describe lies elsewhere, in one pool: in the order of the
+headers, each aligned to 32 bytes (a header left out shifts all the code after it). Nothing in the headers says where the pool begins, so it is found by its contents: the
+one place where a sample of the shaders all start with a valid control flow program.
+
+A header is a candidate, not a validated shader: the translator checks each one again. The same container appears in many
+maps, so each distinct container is written once, whole (header and code), named in the order first found (p_000000.bin,
+v_000001.bin, one counter for both kinds) with its first source in procedencia.tsv: the map, the header's place in it and
+the length. The scan order (the maps sorted by name) must not change, or the names change.
 
 Usage:
   halo3_shader_containers.py <game folder or .iso> <new output folder> [map name ...]
@@ -20,12 +24,14 @@ With map names (for example mainmenu), only those maps are scanned.
 """
 
 import hashlib
+import mmap
 import os
 import struct
 import sys
 
-CHUNK = 64 << 20
 MAX_CONTAINER = 1 << 20
+POOL_ALIGNMENT = 0x1000
+SAMPLE = 48
 
 
 def disc_maps(iso):
@@ -79,20 +85,58 @@ def folder_maps(folder):
             yield '/maps/' + name, open(path, 'rb'), 0, os.path.getsize(path)
 
 
-def candidates(data, start):
-    """Containers starting in data[start:]: (offset, kind, length)."""
+def headers(data, start, end):
+    """The shader headers in data[start:end], as (offset, kind, header length, code length, microcode offset, its length)."""
+    found = []
     i = start
     while True:
-        i = data.find(b'\x10\x2a\x11', i)
-        if i < 0 or i + 36 > len(data):
-            return
-        kind = data[i + 3]
-        if kind <= 1:
-            virtual, physical, _, ctab, defs, shader = struct.unpack('>IIIIII', data[i + 4:i + 28])
-            if (36 <= virtual and 0 < physical and virtual + physical <= MAX_CONTAINER and
-                    (ctab == 0 or 36 <= ctab < virtual) and 36 <= shader < virtual and defs < virtual):
-                yield i, kind, virtual + physical
-        i += 1
+        i = data.find(b'\x10\x2a\x11', i, end)
+        if i < 0 or i + 36 > end:
+            return found
+        virtual, physical = struct.unpack_from('>II', data, i + 4)
+        shader, = struct.unpack_from('>I', data, i + 24)
+        if 36 <= virtual < 0x10000 and physical < MAX_CONTAINER and shader + 32 <= virtual:
+            at, size = struct.unpack_from('>II', data, i + shader)
+            if size and size % 4 == 0 and at + size <= physical:
+                found.append((i, data[i + 3] & 1, virtual, physical, at, size))
+        i += 4
+
+
+def is_program(data, at, size):
+    """Whether the microcode at data[at:at + size] starts with control flow that ends and stays inside it."""
+    first = size // 12  # the first instruction ends the control flow
+    clause = 0
+    while clause // 2 < first:
+        pair = at + clause // 2 * 12
+        if pair + 12 > at + size:
+            return False
+        a, b, c = struct.unpack_from('>III', data, pair)
+        low, high = ((b >> 16) | (c << 16), c >> 16) if clause & 1 else (a, b & 0xFFFF)
+        opcode = high >> 12
+        if opcode in (1, 2, 3, 4, 5, 6, 13, 14):  # the kinds of exec
+            address, count = low & 0xFFF, (low >> 12) & 7
+            if address <= clause // 2 or (address + count) * 12 > size:
+                return False
+            first = min(first, address)
+            if opcode in (2, 4, 6, 14):
+                return True
+        clause += 1
+    return False
+
+
+def find_pool(data, start, end, found):
+    """Where the pool with the code of those headers begins, and each one's place in it; None if it is not there."""
+    places = []
+    total = 0
+    for header in found:
+        places.append(total)
+        total += (header[3] + 31) & ~31
+    step = max(1, len(found) // SAMPLE)
+    sample = [(places[n] + found[n][4], found[n][5]) for n in range(0, len(found), step)]
+    for base in range(start, end - total + 1, POOL_ALIGNMENT):
+        if all(is_program(data, base + at, size) for at, size in sample):
+            return base, places
+    return None
 
 
 def main():
@@ -103,44 +147,33 @@ def main():
         sys.exit(f'{out} already exists')
     os.makedirs(out)
     maps = disc_maps(source) if os.path.isfile(source) else folder_maps(source)
-    seen = {}
+    seen = set()
     counter = 0
     with open(os.path.join(out, 'procedencia.tsv'), 'w') as index:
         index.write('archivo\torigen\tdesplazamiento\tlongitud\n')
         for name, f, offset, length in maps:
             if only and os.path.splitext(os.path.basename(name))[0] not in only:
                 continue
-            new = total = 0
-            done = 0
-            carry = b''
-            while done < length:
-                f.seek(offset + done)
-                block = f.read(min(CHUNK, length - done))
-                data = carry + block
-                base = done - len(carry)
-                limit = len(data) if done + len(block) >= length else len(data) - MAX_CONTAINER
-                last = 0
-                for i, kind, size in candidates(data, 0):
-                    if i >= limit:
-                        break
-                    last = i + 1
-                    if i + size > len(data):
-                        continue  # runs past the end of the map
-                    blob = data[i:i + size]
-                    total += 1
-                    key = hashlib.sha1(blob).digest()
-                    if key in seen:
-                        continue
-                    file = f"{'v' if kind else 'p'}_{counter:06d}.bin"
-                    counter += 1
-                    seen[key] = file
-                    with open(os.path.join(out, file), 'wb') as w:
-                        w.write(blob)
-                    index.write(f'{file}\t{name}\t{base + i}\t{size}\n')
-                    new += 1
-                done += len(block)
-                carry = data[max(limit, last):] if done < length else b''
-            print(f'{name}: {total} containers, {new} new', flush=True)
+            data = mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
+            found = headers(data, offset, offset + length)
+            pool = find_pool(data, offset, offset + length, found) if found else None
+            if pool is None:
+                print(f'{name}: {len(found)} headers' + (', their code was not found' if found else ''), flush=True)
+                continue
+            new = 0
+            for (i, kind, virtual, physical, _, _), place in zip(found, pool[1]):
+                blob = data[i:i + virtual] + data[pool[0] + place:pool[0] + place + physical]
+                key = hashlib.sha1(blob).digest()
+                if key in seen:
+                    continue
+                file = f"{'v' if kind else 'p'}_{counter:06d}.bin"
+                counter += 1
+                seen.add(key)
+                with open(os.path.join(out, file), 'wb') as w:
+                    w.write(blob)
+                index.write(f'{file}\t{name}\t{i - offset}\t{len(blob)}\n')
+                new += 1
+            print(f'{name}: {len(found)} containers, {new} new, code at {pool[0] - offset:#x}', flush=True)
     print(f'{counter} distinct containers in {out}')
 
 

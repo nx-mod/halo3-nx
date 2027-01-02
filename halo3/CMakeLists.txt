@@ -5,7 +5,7 @@
 cmake_minimum_required(VERSION 3.25)
 # The version of the port: a release is the tag v<version>, and the updater compares it with this one.
 set(HALO3_VERSION "1.0.3")
-project(halo3 VERSION ${HALO3_VERSION} LANGUAGES CXX)
+project(halo3 VERSION ${HALO3_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -41,10 +41,24 @@ set(HALO3_SOURCES
     src/halo3_captura.cpp  # PNG captures for testing
     src/halo3_hooks.cpp
     src/halo3_mixer.cpp
+    src/halo3_unpack.cpp  # the map files' data
     src/halo3_config.cpp  # adds the settings a player's halo3.toml lacks
     src/halo3_first_run.cpp  # halo3.toml and icon.jpg
     src/halo3_update.cpp  # offers the newest release at the start
+    src/halo3_online.cpp  # the title's network calls, when online play is on
+    online/network.cpp
+    online/sessions.cpp
+    online/host.c
+    online/reloaded/online/lan.c  # Halo 3 Reloaded's client, as it is there
+    online/reloaded/online/live.c
 )
+set_source_files_properties(online/host.c online/reloaded/online/lan.c online/reloaded/online/live.c PROPERTIES
+    COMPILE_OPTIONS "-include;${CMAKE_CURRENT_SOURCE_DIR}/online/prelude.h;-Wno-unused-parameter;-Wno-unused-function")
+
+# A replaced function of one of the game's sound libraries is part of that library.
+if(TARGET halo3_Q10)
+    target_sources(halo3_Q10 PRIVATE src/halo3_equalizer.cpp)
+endif()
 
 if(WIN32)
     add_executable(halo3 WIN32 ${HALO3_SOURCES})
@@ -69,7 +83,7 @@ file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/generado/halo3_toml.h"
      CONTENT "// Generated from halo3.toml by halo3/CMakeLists.txt.\n#pragma once\ninline constexpr char kHalo3Toml[] = R\"toml(@HALO3_TOML@)toml\";\n"
      @ONLY)
 target_include_directories(halo3 PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generado")
-set_source_files_properties(src/halo3_update.cpp PROPERTIES COMPILE_DEFINITIONS "HALO3_VERSION=\"${HALO3_VERSION}\"")
+set_source_files_properties(src/halo3_update.cpp src/halo3_online.cpp PROPERTIES COMPILE_DEFINITIONS "HALO3_VERSION=\"${HALO3_VERSION}\"")
 
 # The driver derives from the SDK's Xenos driver base, and the icon uses its PNG decoder: headers in sdk/src.
 target_include_directories(halo3 PRIVATE "${REXSDK_DIR}/src")
@@ -89,6 +103,14 @@ if(REXGLUE_PLATFORM_SWITCH)
             endif()
         endforeach()
         target_link_options(halo3 PRIVATE -flto=2 -flto-partition=balanced)
+    endif()
+    # The most used functions together at the start of the program, in the order of tools/hot_functions.py: a frame runs a
+    # little of hundreds of them, which lay all over 36 MB. Needs GNU ld 2.43 (devkitA64 with GCC 15 or later).
+    set(HALO3_HOT_FUNCTIONS "${CMAKE_CURRENT_SOURCE_DIR}/hot_functions.ld")
+    option(HALO3_ORDER "Link the most used functions together" ON)
+    if(HALO3_ORDER AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+        target_link_options(halo3 PRIVATE "LINKER:--section-ordering-file,${HALO3_HOT_FUNCTIONS}")
+        set_property(TARGET halo3 APPEND PROPERTY LINK_DEPENDS "${HALO3_HOT_FUNCTIONS}")
     endif()
     # Plain guest memory accesses instead of volatile ones, with a compiler barrier per loop turn. Needs the step
     # tools/guest_memory.py on the generated code (tools/codegen.sh runs it).

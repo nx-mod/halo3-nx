@@ -23,6 +23,7 @@
 
 #include "generated/default/halo3_init.h"
 #include "halo3_first_run.h"
+#include "halo3_online.h"
 #include "halo3_settings.h"
 #include "halo3_update.h"
 
@@ -75,7 +76,12 @@ class Halo3App : public rex::app::TitleApp {
       REXLOG_INFO("[first launch] {}", rex::filesystem::first_launch::Summary());
     }
     halo3::first_run::EscribirIcono(title, rex::platform::GetExecutableFolder());
+    halo3::online::Start();
     return rex::Ok();
+  }
+  void OnTitleUnload(rex::kernel::TitleRuntime& title) override {
+    halo3::online::Stop();
+    TitleApp::OnTitleUnload(title);
   }
 
  private:

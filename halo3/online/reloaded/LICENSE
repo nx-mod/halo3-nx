@@ -1,0 +1,80 @@
+Halo 3 Reloaded
+===============
+
+Different terms apply to different parts of this repository. A file may
+contain both upstream code and Reloaded contributions. When distributing
+both, comply with both sets of terms. Separately licensed third-party
+material remains subject to its own terms. This notice does not change
+permissions already granted for earlier copies.
+
+1. Halo 3 Reloaded contributions
+--------------------------------
+
+Copyright (c) 2026 Jordan (@madebyjordan) and contributing authors
+
+This section covers original, copyrightable code and documentation that
+Jordan (@madebyjordan) owns and releases under these terms, and original
+contributions that other rights holders submit under these terms. Each
+author retains their rights. This section does not cover upstream material
+or impose conditions on independently written implementations of the same
+ideas or behaviour.
+
+Permission is granted, free of charge, to use, copy, modify, merge, publish,
+distribute, sublicense and sell the covered contributions. The following
+conditions apply when you distribute all or a substantial part of any
+covered contribution, with or without changes, alone or in another project.
+
+1. Include this section, including its copyright notice and disclaimer,
+   with each distribution.
+
+2. Give the following credit in a location recipients can readily find.
+   The name may link directly to the URL.
+
+   Halo 3 Reloaded by Jordan (@madebyjordan)
+   https://github.com/madebyjordan/halo-3-reloaded
+
+   For source distributions, put the credit in the project's README,
+   CREDITS or NOTICE file at the repository root. For a patch distributed
+   on its own, include it in the patch or accompanying commit message.
+   For binaries, include it in the accompanying documentation, licence
+   file or in-app credits. One credit per distribution is sufficient.
+
+THE COVERED CONTRIBUTIONS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+KIND, EXPRESS OR IMPLIED, INCLUDING MERCHANTABILITY, FITNESS FOR A PARTICULAR
+PURPOSE AND NONINFRINGEMENT. TO THE EXTENT PERMITTED BY LAW, THE AUTHORS
+AND COPYRIGHT HOLDERS ARE NOT LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY ARISING FROM THE CONTRIBUTIONS OR THEIR USE.
+
+2. Upstream Halo 3 port by Aaron Summers
+----------------------------------------
+
+https://github.com/summers-aaron/halo-3
+
+MIT License (Amended)
+
+Copyright (c) 2026 Aaron Summers
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+No permission is granted to any person who enjoys products made by 343
+Industries or Halo Studios. Examples of enjoyment include, but are not limited
+to: completing the Halo 4 campaign without embarrassment, purchasing the color
+blue as a separate digital item, producing or consuming a forty-minute lore
+breakdown of promotional imagery, or getting visibly excited over a footnote
+in a licensed novel.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

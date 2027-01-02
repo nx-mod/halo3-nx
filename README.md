@@ -91,6 +91,27 @@ touched.
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 
+## Multiplayer
+
+> [!WARNING]
+> **Online play is in testing. Expect it to be unplayable for now, and expect updates.** It has passed its tests between two
+> programs on one machine, and has not yet been tried in a match on a console.
+
+It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
+What is there: signing in, hosting, finding and joining a session, and the connection between consoles. What is missing: matches
+against PC players, playlists and System Link. Campaign co-op is not planned.
+
+It is off unless you turn it on in `halo3.toml`, under `[halo3]`:
+
+```toml
+online = true
+online_server = "https://..."   # the address of a Halo 3 Reloaded server
+online_name = "Your name"       # seen by everyone; up to 15 letters, digits and spaces
+```
+
+**Going online on a console with custom firmware can get it banned by Nintendo.** That is your risk to take.
+The account it makes is kept in `online/`, beside the game: do not share that folder.
+
 ## Layout
 
 | Folder | Contents |
@@ -139,7 +160,13 @@ helps others find it.
 - **[devkitPro](https://devkitpro.org) and [switchbrew](https://github.com/switchbrew/libnx)**: devkitA64 and libnx.
 - **[Guilma](https://github.com/Guilma/halo3-nx)**: a fork of this project, with its fixes and speed-ups taken back here:
   the optimizer of the generated code, cheaper draws, the rewritten particle runner, counted light flares, one sample in the
-  main menu, sound that is finished instead of dropped, and shaders that compile in half the time.
+  main menu, sound that is finished instead of dropped, shaders that compile in half the time, lighter shaders, shorter particle
+  programs, a faster equalizer and faster map unpacking.
+- **[halo-3-recomp](https://github.com/george0815/halo-3-recomp)** (MIT, George Hunter Shipman): what the game does with textures
+  whose first level it lets go, and with water ripples that lack their last ones.
+- **[Halo 3 Reloaded by Jordan (@madebyjordan)](https://github.com/madebyjordan/halo-3-reloaded)**
+  (https://github.com/madebyjordan/halo-3-reloaded): the online client this port uses (`halo3/online/reloaded/`), its game
+  server, and what is known here of the game's network. Built on [Aaron Summers' Halo 3 port](https://github.com/summers-aaron/halo-3).
 - The other libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal

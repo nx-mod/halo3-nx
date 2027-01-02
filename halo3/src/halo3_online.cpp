@@ -1,0 +1,337 @@
+// halo3 - online play (halo3_online.h): what joins ../online to the SDK.
+#include "halo3_online.h"
+
+#include <atomic>
+#include <cstring>
+#include <filesystem>
+#include <string>
+
+#include <rex/kernel/heap.h>
+#include <rex/kernel/object/event_object.h>
+#include <rex/kernel/object/notification_broadcaster.h>
+#include <rex/kernel/object/object_table.h>
+#include <rex/kernel/thread_registry.h>
+#include <rex/logging/log_category.h>
+#include <rex/platform.h>
+#include <rex/platform/file.h>
+#include <rex/ppc/context.h>
+
+#include "../online/guest.h"
+#include "../online/host.h"
+#include "../online/network.h"
+#include "../online/sessions.h"
+#include "halo3_settings.h"
+#include "halo3_update_roots.h"
+#include "kernel/xam/forward.h"
+#include "xam/xam_state.h"
+extern "C" {
+#include "../online/reloaded/online/lan.h"
+#include "../online/reloaded/online/live.h"
+}
+
+#if REX_PLATFORM_SWITCH
+#include <switch.h>
+extern "C" bool RexSwitchSetCurrentThreadPriorityOk(int priority);  // sdk/src/base/switch/threading_switch.cpp
+#endif
+
+namespace halo3::online {
+namespace {
+
+using rex::u32;
+using rex::u64;
+using rex::u8;
+
+bool g_running = false;
+std::string g_server, g_data, g_name;
+
+template <typename T>
+T* At(u32 address) {
+  return address ? static_cast<T*>(static_cast<void*>(rex::xam::CurrentTitle().membase.TranslateVirtual(address))) : nullptr;
+}
+
+// ---- who is signed in: the SDK's profile, and on the server the account the client has ----
+
+bool SignedIn() { return port_live_signed_in() != 0; }
+
+void RequestSignIn() {
+  const int nothing = 0;
+  port_live_post([](const void*) { port_live_startup(); }, &nothing, sizeof(nothing));
+}
+
+// Once a frame, on a thread of the title: tells it that it has come online, or has been cut off.
+void Watch() {
+  static std::atomic<bool> was{false};
+  static std::atomic<u32> last{0};
+  const bool is = SignedIn();
+  const u32 now = port_lan_milliseconds();
+  if (!is && now - last.load() > 15000) {
+    last = now;
+    RequestSignIn();
+  }
+  if (was.exchange(is) == is) return;
+  REXLOG_INFO("[online] {} {}", is ? "signed in as" : "signed out", is ? port_live_gamertag() : "");
+  auto& notifier = rex::xam::CurrentTitle().notifier;
+  notifier.BroadcastNotification(0x0000000A, 1);                          // XN_SYS_SIGNINCHANGED
+  notifier.BroadcastNotification(0x02000001, is ? 0x001510F0 : 0x001510F1);  // XN_LIVE_CONNECTIONCHANGED
+}
+
+// ---- the title's calls: the arguments are in r3 to r10, then on the stack; most begin with a caller that says nothing ----
+
+u32 Stack(PPCContext& ctx, u32 offset) { return *At<Be<u32>>(ctx.r1.u32 + offset); }
+
+#define CALL(name, value) \
+  {"__imp__" name, [](PPCContext& __restrict ctx, [[maybe_unused]] u8* base) { ctx.r3.u64 = u32(value); }, nullptr}
+#define R(n) ctx.r##n.u32
+
+u32 LinkStatus() {
+  Watch();
+  return GetLinkStatus();
+}
+
+struct Replacement {
+  const char* name;
+  PPCFunc* function;
+  PPCFunc* before;
+};
+
+extern Replacement g_calls[];
+enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege };
+
+// The messages to XGI. 000B0006 and 000B0007 tell what the player is doing; the others are of a session.
+bool Message(u32 app, u32 message, u32 buffer, u32 overlapped, u32* result) {
+  if (app != 0xFB || !buffer) return false;
+  const auto* const a = At<Be<u32>>(buffer);
+  if (message == 0x000B0006) {
+    port_live_set_context(a[0], a[4], a[5]);
+    return false;  // the SDK answers it
+  }
+  if (message == 0x000B0007) {
+    const u32 id = a[4];
+    if (const auto* const value = At<Be<u32>>(a[6])) {
+      const u64 wide = a[5] >= 8 ? u64(value[0]) << 32 | value[1] : 0;
+      switch (id >> 28) {
+        case 1: port_live_set_property_int32(a[0], id, int(value[0])); break;
+        case 2: port_live_set_property_int64(a[0], id, (long long)wide); break;
+        case 3: port_live_set_property_double(a[0], id, std::bit_cast<double>(wide)); break;
+        case 5: port_live_set_property_float(a[0], id, std::bit_cast<float>(u32(value[0]))); break;
+        default: break;
+      }
+    }
+    return false;
+  }
+  return SessionMessage(message, buffer, overlapped, result);
+}
+
+template <int kCall>
+void StartRequest(PPCContext& __restrict ctx, u8* base) {
+  u32 result = 0;
+  const u32 message = R(4);
+  if (Message(R(3), message, R(6), R(5), &result)) {
+    REXLOG_DEBUG("[online] message {:08X}: {}", message, result);
+    ctx.r3.u64 = result;
+  } else {
+    g_calls[kCall].before(ctx, base);
+  }
+}
+
+struct SignInInfo {
+  Be<u64> xuid;
+  Be<u32> flags, state, guest, sponsor;
+  char name[16];
+};
+static_assert(sizeof(SignInInfo) == 40);
+
+Replacement g_calls[] = {
+    {"__imp__XMsgStartIORequest", &StartRequest<kMessage>, nullptr},
+    {"__imp__XMsgStartIORequestEx", &StartRequest<kMessageEx>, nullptr},
+    {"__imp__XMsgInProcessCall",
+     [](PPCContext& __restrict ctx, u8* base) {
+       u32 result = 0;
+       if (Message(R(3), R(4), R(5), 0, &result)) {
+         ctx.r3.u64 = result;
+       } else {
+         g_calls[kMessageNow].before(ctx, base);
+       }
+     },
+     nullptr},
+    // Offline, the SDK's answers. The types of identity asked for: 1 offline, 2 online, 4 a guest's.
+    {"__imp__XamUserGetXUID",
+     [](PPCContext& __restrict ctx, u8* base) {
+       auto* const to = At<Be<u64>>(R(5));
+       if (R(3) == 0 && R(4) & 2 && to && SignedIn()) {
+         *to = port_live_xuid();
+         ctx.r3.u64 = 0;
+       } else {
+         g_calls[kXuid].before(ctx, base);
+       }
+     },
+     nullptr},
+    {"__imp__XamUserGetSigninState",
+     [](PPCContext& __restrict ctx, u8* base) {
+       if (R(3) == 0 && SignedIn()) {
+         ctx.r3.u64 = 2;
+       } else {
+         g_calls[kSignInState].before(ctx, base);
+       }
+     },
+     nullptr},
+    {"__imp__XamUserGetSigninInfo",
+     [](PPCContext& __restrict ctx, u8* base) {
+       const u32 user = R(3), flags = R(4);
+       auto* const info = At<SignInInfo>(R(5));
+       g_calls[kSignInInfo].before(ctx, base);
+       if (user || !info || R(3) || !SignedIn()) return;
+       info->flags = 1;  // of Xbox Live
+       info->state = 2;
+       if (!(flags & 2)) info->xuid = port_live_xuid();
+       std::strncpy(info->name, port_live_gamertag(), sizeof(info->name) - 1);
+     },
+     nullptr},
+    {"__imp__XamUserGetName",
+     [](PPCContext& __restrict ctx, u8* base) {
+       char* const to = At<char>(R(4));
+       const u32 size = R(5);
+       if (R(3) == 0 && to && size && SignedIn()) {
+         std::strncpy(to, port_live_gamertag(), size);
+         to[size - 1] = 0;
+         ctx.r3.u64 = 0;
+       } else {
+         g_calls[kName].before(ctx, base);
+       }
+     },
+     nullptr},
+    {"__imp__XamUserCheckPrivilege",
+     [](PPCContext& __restrict ctx, u8* base) {
+       auto* const to = At<Be<u32>>(R(5));
+       if ((R(3) == 0 || R(3) == 0xFF) && to && SignedIn()) {
+         *to = 1;
+         ctx.r3.u64 = 0;
+       } else {
+         g_calls[kPrivilege].before(ctx, base);
+       }
+     },
+     nullptr},
+
+    CALL("NetDll_XNetStartup", Startup(R(4))),
+    CALL("NetDll_XNetCleanup", Cleanup()),
+    CALL("NetDll_XNetCreateKey", CreateKey(R(4), R(5))),
+    CALL("NetDll_XNetRegisterKey", RegisterKey(R(4), R(5))),
+    CALL("NetDll_XNetUnregisterKey", UnregisterKey(R(4))),
+    CALL("NetDll_XNetXnAddrToInAddr", AddressToSecure(R(4), R(5), R(6))),
+    CALL("NetDll_XNetInAddrToXnAddr", SecureToAddress(R(4), R(5), R(6))),
+    CALL("NetDll_XNetServerToInAddr", ServerToSecure(R(4), R(5), R(6))),
+    CALL("NetDll_XNetUnregisterInAddr", UnregisterSecure(R(4))),
+    CALL("NetDll_XNetXnAddrToMachineId", AddressToMachine(R(4), R(5))),
+    CALL("NetDll_XNetConnect", ConnectPeer(R(4))),
+    CALL("NetDll_XNetGetConnectStatus", GetConnectStatus(R(4))),
+    CALL("NetDll_XNetGetTitleXnAddr", GetTitleAddress(R(4))),
+    CALL("NetDll_XNetGetEthernetLinkStatus", LinkStatus()),
+    CALL("NetDll_XNetQosListen", QosListen(R(4), R(5), R(6), R(7), R(8))),
+    CALL("NetDll_XNetQosLookup", QosLookup(R(4), R(5), R(6), R(7), R(8), Stack(ctx, 84), Stack(ctx, 92), Stack(ctx, 108),
+                                           Stack(ctx, 116))),
+    CALL("NetDll_XNetQosServiceLookup", QosServiceLookup(R(5), R(6))),
+    CALL("NetDll_XNetQosRelease", QosRelease(R(4))),
+    CALL("NetDll_XNetQosGetListenStats", QosListenStats(R(4), R(5))),
+    CALL("NetDll_socket", Socket(R(4), R(5), R(6))),
+    CALL("NetDll_closesocket", CloseSocket(R(4))),
+    CALL("NetDll_shutdown", Shutdown(R(4), R(5))),
+    CALL("NetDll_setsockopt", SetOption(R(4), R(5), R(6), R(7), R(8))),
+    CALL("NetDll_ioctlsocket", Control(R(4), R(5), R(6))),
+    CALL("NetDll_bind", Bind(R(4), R(5), R(6))),
+    CALL("NetDll_connect", Connect(R(4), R(5), R(6))),
+    CALL("NetDll_select", Select(R(5), R(6), R(7), R(8))),
+    CALL("NetDll_recv", Receive(R(4), R(5), R(6), R(7), 0, 0)),
+    CALL("NetDll_recvfrom", Receive(R(4), R(5), R(6), R(7), R(8), R(9))),
+    CALL("NetDll_send", Send(R(4), R(5), R(6), R(7), 0, 0)),
+    CALL("NetDll_sendto", Send(R(4), R(5), R(6), R(7), R(8), R(9))),
+};
+#undef CALL
+#undef R
+
+#if REX_PLATFORM_SWITCH
+bool OpenSockets() {
+  // Room for a busy match without a wait: a datagram that finds the queue full is lost. A session for each thread that can
+  // wait in a call at the same time.
+  SocketInitConfig config = *socketGetDefaultInitConfig();
+  config.tcp_tx_buf_size = config.tcp_rx_buf_size = 0x2000;
+  config.tcp_tx_buf_max_size = config.tcp_rx_buf_max_size = 0x8000;
+  config.udp_tx_buf_size = 0x10000;
+  config.udp_rx_buf_size = 0x20000;
+  config.sb_efficiency = 2;
+  config.num_bsd_sessions = 6;
+  Result rc = socketInitialize(&config);
+  if (R_FAILED(rc)) rc = socketInitializeDefault();
+  if (R_FAILED(rc)) REXLOG_ERROR("[online] the console's sockets cannot be opened ({:08X})", rc);
+  return R_SUCCEEDED(rc);
+}
+void StartThread(const char*) {
+  RexSwitchSetCurrentThreadPriorityOk(0x2C);          // short work that the match waits for
+  svcSetThreadCoreMask(CUR_THREAD_HANDLE, -1, 0b111);  // on whichever core is free
+}
+#else
+bool OpenSockets() { return true; }
+void StartThread(const char*) {}
+#endif
+
+}  // namespace
+
+void Start() {
+  const Settings& settings = GetSettings();
+  g_server = settings.online_server.Get();
+  g_name = settings.online_name.Get();
+  if (g_running || !settings.online.Get()) return;
+  if (g_server.empty() || g_name.empty()) {
+    REXLOG_WARN("[online] off: halo3.toml needs online_server and online_name");
+    return;
+  }
+  const auto folder = rex::platform::GetExecutableFolder() / "online";
+  std::error_code ec;
+  std::filesystem::create_directories(folder, ec);
+  g_data = folder.string();
+  if (ec || !OpenSockets()) return;
+
+  halo3_online_config config{};
+  config.server = g_server.c_str();
+  config.data = g_data.c_str();
+  config.name = g_name.c_str();
+  config.version = HALO3_VERSION;
+  config.roots = update::kRoots;
+  config.roots_size = sizeof(update::kRoots);
+  config.log = [](const char* text) { REXLOG_INFO("[online] {}", text); };
+  config.notice = [](const char* title, const char* text) { REXLOG_INFO("[online] {}: {}", title, text); };
+  config.thread_start = StartThread;
+  halo3_online_configure(&config);
+
+  SetTitle({.at = [](uint32_t address) -> void* { return At<u8>(address); },
+            .begin = [](uint32_t overlapped) { rex::xam::CurrentTitle().overlapped_dispatcher.BeginPending(overlapped); },
+            .complete =
+                [](uint32_t overlapped, uint32_t result, uint32_t length) {
+                  rex::xam::CurrentTitle().overlapped_dispatcher.CompletePending(overlapped,
+                                                                                {.result = result, .length = length});
+                }});
+  SetMemory({.at = [](uint32_t address) -> void* { return At<u8>(address); },
+             .allocate = [](uint32_t size) -> uint32_t { return rex::xam::CurrentTitle().heap.SystemHeapAlloc(size); },
+             .free = [](uint32_t address) { rex::xam::CurrentTitle().heap.SystemHeapFree(address); },
+             .set_event =
+                 [](uint32_t handle) {
+                   if (auto event = rex::xam::CurrentTitle().objects.Get<rex::kernel::IGuestEvent>(handle)) event->Set();
+                 },
+             .set_error =
+                 [](uint32_t error) { rex::xam::CurrentTitle().threads.GetCallingThread()->SetLastError(error); }});
+  for (Replacement& call : g_calls) {
+    call.before = rex::kernel::ReplaceXAMBody(call.name, call.function);
+    if (!call.before) REXLOG_ERROR("[online] the SDK has no {}", call.name);
+  }
+  g_running = true;
+  REXLOG_INFO("[online] on: {} as \"{}\"", g_server, g_name);
+  RequestSignIn();
+}
+
+void Stop() {
+  if (!g_running) return;
+  g_running = false;
+  port_lan_cleanup();
+  port_live_cleanup();  // tells the server, and waits for that a moment
+}
+
+}  // namespace halo3::online

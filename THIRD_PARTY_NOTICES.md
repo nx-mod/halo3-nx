@@ -15,6 +15,13 @@ The Horizon (Switch) layer added to `sdk/` is under the SDK's BSD-3-Clause licen
 under that project's license (MIT), so they can be reused by other ports. The rest of this
 repository is GPL-3.0 (`LICENSE`).
 
+## Halo 3 Reloaded
+
+Halo 3 Reloaded by Jordan (@madebyjordan), https://github.com/madebyjordan/halo-3-reloaded
+
+`halo3/online/reloaded/online/` holds its online client, unchanged. Its terms, and those of Aaron Summers' port it is built on, are
+in [halo3/online/reloaded/LICENSE](halo3/online/reloaded/LICENSE).
+
 ## Libraries
 
 Libraries used by the SDK, the NRO and the code generator, fetched from the submodules of ReXGlue SDK v0.10.0

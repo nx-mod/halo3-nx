@@ -16,4 +16,4 @@ if [ -z "${SHADERS:-}" ]; then
 fi
 "${CXX:-c++}" -std=c++23 -O1 -w -DXXH_INLINE_ALL -I"$sdk/include" -I"$sdk/thirdparty/fmt/include" -I"$sdk/thirdparty" \
     -I"$sdk/thirdparty/xxHash" "$sdk/src/x360/deko/export_compilador.cpp" "$sdk/src/xenos/ucode.cpp" -o "$work/compiler"
-find "$SHADERS" -name '*v_*.bin' | LC_ALL=C sort | xargs "$work/compiler" halo3/generated/particles.inc
+find "$SHADERS" -name '*v_*.bin' | LC_ALL=C sort | "$work/compiler" halo3/generated/particles.inc -
