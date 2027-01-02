@@ -14,6 +14,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `tests/halo3_update_test.cpp` | Tests of the updater's parts that need no console |
 | `tests/particles_test.sh` | The compiled particle programs against the interpreter, bit for bit |
 | `tests/equalizer_test.cpp` | The rewritten equalizer against the plain one: the same bits |
+| `tests/extract_dlc_test.py` | The map copying tool, on a made-up disc |
 | `tests/online_test.sh <server folder>` | Online play between two programs, through a local copy of Halo 3 Reloaded's server |
 | `tests/ring_copies_test.cpp` | The command ring's runs of registers against plain loops |
 | `tests/unpack_test.cpp` | The rewritten map unpacking against a plain one, on data packed by zlib |
@@ -22,5 +23,6 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `llamadas_directas.py` ("direct calls") | Turns calls between recompiled functions without a hook into direct calls |
 | `find_gaps.py`, `gap_classify.py`, `pointer_fixpoint.py` | Find functions the code generator missed |
 | `lee_antes.py` ("read before") | Lists the non-volatile registers each function reads before writing ([why](../docs/toolchain.md#registers-as-c-locals)) |
+| `extract_dlc.py` | Copies the 13 downloadable maps from ODST's second disc ([dlc.md](../docs/dlc.md)) |
 | `calientes.py` ("hot ones") | Resolves the samples of `rex_perfil.log` to functions, hottest first |
 | `switch/cmake/` | The CMake toolchain for devkitA64 and libnx |

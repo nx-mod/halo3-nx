@@ -93,8 +93,8 @@ touched.
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 
-**Downloadable maps (DLC)** are untested. Copying the 13 extra maps from Halo 3: ODST's second disc may be enough; how to do it comes
-here once it has been tried.
+**Downloadable maps (DLC)** should work but are untested. They come from your own Halo 3: ODST second disc:
+[how to add them](docs/dlc.md).
 
 ## Multiplayer
 
