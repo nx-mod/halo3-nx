@@ -259,13 +259,18 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       }
     }
     if (r == kRegCpRbWptr) {
-      write_pointer_.store(value, std::memory_order_release);
-      // Taking the lock for an instant avoids losing the wakeup if the ring thread is between checking
-      // and going to sleep.
-      {
-        std::lock_guard<std::mutex> lock(ring_mutex_);
+      // The game moves it for every few packets, and each signal is a call into the kernel: 17 % of its drawing thread. Only
+      // a reader that is asleep gets one. Each side writes its own variable before it reads the other's, both in the one
+      // order of seq_cst, so that one of the two always sees the other.
+      write_pointer_.store(value, std::memory_order_seq_cst);
+      if (ring_asleep_.load(std::memory_order_seq_cst)) {
+        // Taking the lock for an instant avoids losing the wakeup if the ring thread is between checking
+        // and going to sleep.
+        {
+          std::lock_guard<std::mutex> lock(ring_mutex_);
+        }
+        ring_cv_.notify_one();
       }
-      ring_cv_.notify_one();
     }
   }
 
@@ -610,11 +615,13 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
       if (write_pointer_.load(std::memory_order_acquire) == read) {
         const auto parado = Clock::now();
         std::unique_lock<std::mutex> lock(ring_mutex_);
+        ring_asleep_.store(true, std::memory_order_seq_cst);  // before the pointer is looked at again (WriteRegister)
         ring_cv_.wait_for(lock, std::chrono::milliseconds(4), [&] {
           return !active_.load(std::memory_order_acquire) ||
-                 write_pointer_.load(std::memory_order_acquire) != read ||
+                 write_pointer_.load(std::memory_order_seq_cst) != read ||
                  ring_generation_.load(std::memory_order_acquire) != generation;
         });
+        ring_asleep_.store(false, std::memory_order_relaxed);
         rex::diario::EsperaJuego(uint64_t(std::chrono::nanoseconds(Clock::now() - parado).count()));
       }
       if (!active_.load(std::memory_order_acquire)) {
@@ -1352,6 +1359,7 @@ class Halo3GraphicsDriver final : public rex::gpu::XenosGraphicsDriverBase {
   std::atomic<uint64_t> vblanks_{0};
   std::mutex ring_mutex_;
   std::condition_variable ring_cv_;
+  std::atomic<bool> ring_asleep_{false};  // the ring thread waits for the write pointer to move
   std::mutex pantalla_mutex_;
   std::condition_variable pantalla_cv_;
   std::atomic<bool> pantalla_pedida_{false};  // the ring thread is late and waits for a refresh
