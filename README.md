@@ -93,7 +93,7 @@ touched.
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 
-**Downloadable maps (DLC)** should work but are untested. They come from your own Halo 3: ODST second disc:
+**Downloadable maps (DLC)** work: Foundry has been tried, the others not yet. They come from your own Halo 3: ODST second disc:
 [how to add them](docs/dlc.md).
 
 ## Multiplayer
@@ -127,7 +127,7 @@ The account it makes is kept in `online/`, beside the game: do not share that fo
 | Folder | Contents |
 | --- | --- |
 | `halo3/` | The game: manifest, codegen fixes, hooks, graphics glue, CMake project |
-| `odst/` | Halo 3: ODST, in the making: not playable yet |
+| `odst/`, `mythic/` | Halo 3: ODST and its second disc, in the making: not playable yet |
 | `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): [ReXGlue](https://github.com/rexglue/rexglue-sdk) + Horizon (Switch) layer + deko3d renderer |
 | `shaders/` | Xenos shader translator |
 | `tools/` | Codegen and build scripts |
