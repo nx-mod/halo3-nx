@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 
+#include <rex/kernel/guest_allocator.h>
 #include <rex/kernel/heap.h>
 #include <rex/kernel/object/event_object.h>
 #include <rex/kernel/object/notification_broadcaster.h>
@@ -148,6 +149,28 @@ bool Message(u32 app, u32 message, u32 buffer, u32 overlapped, u32* result) {
   return SessionMessage(message, buffer, overlapped, result);
 }
 
+// The title's calls to Live's own servers (its sub_826BCCC8, sub_826BCF00 and sub_826BC9C0) share a block of the title's
+// memory that Live frees once it has answered. Nobody did: it was full after 16, and the title asked again every frame.
+// One is answered: whether names may be shown (XStringVerify, the only one with room for results).
+bool ServerCall(u32 app, u32 buffer, u32 size, u32 overlapped) {
+  if (app != 0xFC || size != 40 || !buffer || !overlapped) return false;
+  const u32 block = *At<Be<u32>>(buffer);
+  if (!block || *At<Be<u32>>(block + 72) != overlapped) return false;
+  const u32 results = *At<Be<u32>>(block + 44), room = *At<Be<u32>>(block + 48);
+  const bool names = results && room > 6;
+  if (names) {
+    // Packed: u16 count, u32 address of the results, a result for each. All that fit are good; the title knows its count.
+    const u32 first = results + 6, count = (room - 6) / 4;
+    const u8 header[6] = {u8(count >> 8), u8(count), u8(first >> 24), u8(first >> 16), u8(first >> 8), u8(first)};
+    std::memset(At<u8>(results), 0, room);
+    std::memcpy(At<u8>(results), header, sizeof(header));
+  }
+  auto& title = rex::xam::CurrentTitle();
+  title.workspace.Free(block);
+  title.overlapped_dispatcher.Complete(overlapped, {.result = names ? 0u : 0x80004005u});
+  return true;
+}
+
 template <int kCall>
 void StartRequest(PPCContext& __restrict ctx, u8* base) {
   u32 result = 0;
@@ -155,6 +178,8 @@ void StartRequest(PPCContext& __restrict ctx, u8* base) {
   if (Message(R(3), message, R(6), R(5), &result)) {
     REXLOG_DEBUG("[online] message {:08X}: {}", message, result);
     ctx.r3.u64 = result;
+  } else if (ServerCall(R(3), R(6), R(7), R(5))) {
+    ctx.r3.u64 = 997;  // ERROR_IO_PENDING
   } else {
     g_calls[kCall].before(ctx, base);
   }
