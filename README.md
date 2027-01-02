@@ -93,6 +93,9 @@ touched.
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 
+**Downloadable maps (DLC)** are untested, and cannot be installed from here yet. The engine can read map packs, and Halo 3: ODST's second
+disc, which has all 13 extra maps, is planned as an optional install.
+
 ## Multiplayer
 
 > [!WARNING]
