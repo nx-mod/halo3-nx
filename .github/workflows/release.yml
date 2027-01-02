@@ -1,12 +1,12 @@
 name: Release
 
-# Pushing a tag v<version> publishes that version: the draft release of the same name, which tools/release.sh made with
-# halo3.nro in it (and maybe odst.nro and mythic.nro), is checked, gets its other files and goes public. The program itself cannot be built here: its code is
-# generated from the player's disc, which is not in this repository.
+# Pushing a game's tag publishes that version of it: v<version> for Halo 3, odst-v<version>, mythic-v<version>. The draft release
+# of the same name, which tools/release.sh made with the game's program in it, is checked, gets its other files and goes public.
+# The programs cannot be built here: their code is generated from the player's disc, which is not in this repository.
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "odst-v*", "mythic-v*"]
 
 permissions:
   contents: write
@@ -26,40 +26,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: The programs in the draft
+      - name: Which game
+        run: |
+          case $TAG in
+            v*) game=halo3 version=${TAG#v} ;;
+            odst-v*) game=odst version=${TAG#odst-v} ;;
+            mythic-v*) game=mythic version=${TAG#mythic-v} ;;
+          esac
+          printf 'GAME=%s\nVERSION=%s\n' "$game" "$version" >> "$GITHUB_ENV"
+
+      - name: The program in the draft
         run: |
           mkdir out
-          gh release download "$TAG" --pattern "*.nro" --dir out
-          [ -s out/halo3.nro ] || { echo "::error::no halo3.nro in the draft"; exit 1; }
+          gh release download "$TAG" --pattern "$GAME.nro" --dir out
 
       - name: Check that it is this version
         run: |
-          version=$(sed -n 's/^set(HALO3_VERSION "\(.*\)")$/\1/p' halo3/CMakeLists.txt)
-          [ "v$version" = "$TAG" ] || { echo "::error::the tag is $TAG but halo3/CMakeLists.txt says $version"; exit 1; }
-          for nro in out/*.nro; do
-            case $nro in out/halo3.nro|out/odst.nro|out/mythic.nro) ;; *) echo "::error::what is $nro?"; exit 1 ;; esac
-            [ "$(tail -c +17 "$nro" | head -c 4)" = NRO0 ] || { echo "::error::$nro is not a Switch program"; exit 1; }
-            grep -qaF "You have v$version." "$nro" || { echo "::error::$nro is not version $version"; exit 1; }
-          done
+          version=$(sed -n "s/^set(${GAME^^}_VERSION \"\(.*\)\")\$/\1/p" "$GAME/CMakeLists.txt")
+          [ "$version" = "$VERSION" ] || { echo "::error::the tag is $TAG but $GAME/CMakeLists.txt says $version"; exit 1; }
+          [ "$(tail -c +17 "out/$GAME.nro" | head -c 4)" = NRO0 ] || { echo "::error::$GAME.nro is not a Switch program"; exit 1; }
+          grep -qaF "You have v$version." "out/$GAME.nro" || { echo "::error::$GAME.nro is not version $version"; exit 1; }
 
-      # The updater downloads its game's program and checks it against SHA256SUMS.txt (halo3/src/halo3_update.cpp). The zips
-      # are for a first installation: unpack one at the root of the SD card.
+      # The updater downloads the program and checks it against SHA256SUMS.txt (halo3/src/halo3_update.cpp). The zip is for a
+      # first installation: unpack it at the root of the SD card.
       - name: The other files
         run: |
+          cp "$GAME/$GAME.toml" out/
           # The "New" part of the release's notes as plain text, for the updater's screen.
           gh release view "$TAG" --json body -q .body | tr -d '\r' | sed -n '/^## New/,/^## /{/^## /d;p}' |
             sed -E 's/\[([^]]*)\]\([^)]*\)/\1/g; s/[`*]//g; /^$/d' > out/NEW.txt
           [ -s out/NEW.txt ] || { echo "::error::the notes have no New section"; exit 1; }
-          for nro in out/*.nro; do
-            game=$(basename "$nro" .nro)
-            cp "$game/$game.toml" out/
-            mkdir -p "card-$game/switch/$game-nx"
-            cp "$nro" "$game/$game.toml" "card-$game/switch/$game-nx/"
-            (cd "card-$game" && zip -qr "../out/$game-nx-$TAG.zip" switch)
-          done
-          cd out && sha256sum * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt . && cat SHA256SUMS.txt
+          mkdir -p "card/switch/$GAME-nx"
+          cp "out/$GAME.nro" "out/$GAME.toml" "card/switch/$GAME-nx/"
+          (cd card && zip -qr "../out/$GAME-nx-v$VERSION.zip" switch)
+          cd out && sha256sum "$GAME.nro" "$GAME.toml" NEW.txt "$GAME-nx-v$VERSION.zip" > SHA256SUMS.txt && cat SHA256SUMS.txt
 
+      # "Latest" is always Halo 3's: its updater and the README's link go there.
       - name: Publish
         run: |
-          gh release upload "$TAG" out/*.toml out/NEW.txt out/*.zip out/SHA256SUMS.txt --clobber
-          gh release edit "$TAG" --draft=false --latest
+          gh release upload "$TAG" "out/$GAME.toml" out/NEW.txt "out/$GAME-nx-v$VERSION.zip" out/SHA256SUMS.txt --clobber
+          latest=false
+          [ "$GAME" = halo3 ] && latest=true
+          gh release edit "$TAG" --draft=false --latest=$latest

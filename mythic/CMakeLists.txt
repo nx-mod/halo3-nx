@@ -1,9 +1,8 @@
 # mythic - Halo 3: Mythic, the second disc of Halo 3: ODST. The drawing, the settings and the sound hooks are Halo 3's, from ../halo3/src.
 
 cmake_minimum_required(VERSION 3.25)
-# The three games share their releases, and with them the version: the one in ../halo3/CMakeLists.txt.
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../halo3/CMakeLists.txt" MYTHIC_VERSION REGEX "^set\\(HALO3_VERSION ")
-string(REGEX REPLACE "^.*\"(.*)\".*$" "\\1" MYTHIC_VERSION "${MYTHIC_VERSION}")
+# The version of this game: a release is the tag mythic-v<version>, and the updater compares it with this one.
+set(MYTHIC_VERSION "1.0.0")
 project(mythic VERSION ${MYTHIC_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)

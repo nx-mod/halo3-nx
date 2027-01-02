@@ -50,7 +50,7 @@ class OdstApp : public rex::app::TitleApp {
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/odst"));
 
     halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get(), settings);
-    halo3::update::Offer({"odst.nro", "Halo 3: ODST"}, rex::platform::GetExecutablePath(), REX_PATHS().config_file.Get());
+    halo3::update::Offer({"odst.nro", "Halo 3: ODST", "odst-v"}, rex::platform::GetExecutablePath(), REX_PATHS().config_file.Get());
     if (const auto game = FindGame(); !game.empty()) {
       REX_TRY_VOID(GetTitleRuntime().GetTitlePaths().game_root.Set(SettingLayer::kTitle, game));
     }

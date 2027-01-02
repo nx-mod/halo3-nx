@@ -65,6 +65,18 @@ std::string TagOf(std::string_view address) {
   return at == std::string_view::npos ? std::string() : std::string(address.substr(at + kBefore.size()));
 }
 
+std::string NewestTag(std::string_view list, std::string_view prefix) {
+  const std::string before = "refs/tags/" + std::string(prefix);
+  std::string_view newest;
+  for (size_t at = 0; (at = list.find(before, at)) != std::string_view::npos;) {
+    at += before.size();
+    const std::string_view version = list.substr(at, list.find('\n', at) - at);
+    // Against a version lower than any: what is not one is equal to it.
+    if (Compare(version, newest.empty() ? "0.0.0" : newest) > 0) newest = version;
+  }
+  return newest.empty() ? std::string() : std::string(prefix) + std::string(newest);
+}
+
 std::string SumOf(std::string_view list, std::string_view file) {
   while (!list.empty()) {
     const size_t end = list.find('\n');
@@ -117,6 +129,7 @@ bool Wanted(std::string_view settings) {
 namespace {
 
 constexpr char kLatest[] = "https://github.com/nx-mod/halo3-nx/releases/latest";
+constexpr char kTags[] = "https://github.com/nx-mod/halo3-nx/info/refs?service=git-upload-pack";
 constexpr char kDownload[] = "https://github.com/nx-mod/halo3-nx/releases/download/";
 constexpr int kTimeoutSeconds = 8;
 constexpr size_t kPiece = 64 * 1024;
@@ -239,7 +252,16 @@ bool Fetch(std::string url, const Body& body) {
   return false;
 }
 
-std::string LatestTag() {
+// The repository's latest release is always Halo 3's. The other games' are found by their tags.
+std::string LatestTag(const Game& game) {
+  if (std::string_view(game.tag) != "v") {
+    std::string list;
+    const bool read = Fetch(kTags, [&](const char* data, size_t n, long long) {
+      list.append(data, n);
+      return list.size() < 16 * kPiece;
+    });
+    return read ? NewestTag(list, game.tag) : std::string();
+  }
   std::string url = kLatest;
   for (int hop = 0; hop < 3; ++hop) {  // more than one if the repository is renamed
     const Answer answer = Ask(url, {});
@@ -389,13 +411,15 @@ bool IsForwarder() {
 
 // True if the new version is in place and the program should start again.
 bool AskAndInstall(const Game& game, const std::filesystem::path& program) {
-  const std::string tag = LatestTag();
-  if (Compare(tag, HALO3_VERSION) <= 0) return false;
+  const std::string tag = LatestTag(game);
+  if (!tag.starts_with(game.tag)) return false;
+  const std::string version = tag.substr(std::strlen(game.tag));
+  if (Compare(version, HALO3_VERSION) <= 0) return false;
   const std::string sum = SumInRelease(tag, game.file);
-  if (sum.empty()) return false;  // a release without this game
+  if (sum.empty()) return false;  // a tag whose release is not out yet
   Screen screen;
   PrintNew(tag, screen);
-  screen.Print("\n  " + std::string(game.name) + ": version " + tag + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
+  screen.Print("\n  " + std::string(game.name) + ": version " + version + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
   if (!screen.Accepted()) return false;
   const std::filesystem::path fresh = program.string() + ".new";
   std::string wrong = Download(kDownload + tag + "/" + game.file, sum, fresh, screen);

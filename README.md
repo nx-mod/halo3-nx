@@ -19,7 +19,8 @@ deko3d renderer.
 | [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission, no download yet |
 | [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match, no download yet |
 
-Each is a program of its own. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
+Each is a program of its own, with its own version and [releases](https://github.com/nx-mod/halo3-nx/releases): `v…` is Halo 3,
+`odst-v…` ODST and `mythic-v…` Mythic. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
 
 ## Halo 3
 

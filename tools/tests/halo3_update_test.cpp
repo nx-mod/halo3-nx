@@ -24,6 +24,11 @@ int main(int argc, char** argv) {
   CHECK(Compare("v99999999999.0.0", "1.1.0") == 0);
   CHECK(TagOf("https://github.com/nx-mod/halo3-nx/releases/tag/v1.1.0") == "v1.1.0");
   CHECK(TagOf("https://github.com/nx-mod/halo3-nx/releases/latest").empty());
+  const std::string tags = "003e1111 refs/tags/v1.0.9\n0043 refs/tags/odst-v1.0.2\n refs/tags/odst-v1.0.10\n refs/tags/odst-v1.0.10^{}\n"
+                           " refs/tags/odst-v1.0.9\n refs/tags/odst-v2.0.0-beta\n refs/tags/multi-game-final\n0000";
+  CHECK(NewestTag(tags, "odst-v") == "odst-v1.0.10");
+  CHECK(NewestTag(tags, "v") == "v1.0.9");
+  CHECK(NewestTag(tags, "mythic-v").empty() && NewestTag("", "v").empty());
   const std::string sum(64, 'A'), low(64, 'a');
   CHECK(SumOf(sum + "  halo3.nro\n", "halo3.nro") == low);
   CHECK(SumOf(low + " *halo3.nro\r\n", "halo3.nro") == low);
