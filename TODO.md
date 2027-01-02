@@ -23,6 +23,10 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
    - **The game's copy of its state (CPU).** `sub_821D5888` copies it whole for the renderer, 2.5 to 4 ms a frame of the main
      thread. `XMemCpy` times a second way, only what changed, on the first 400 and keeps the quicker: see the log.
    - **Particles (CPU).** VS `2528074AC627C046`: up to 143 draws a frame of about 11 particles, 80 us each. To look at next.
+   - **Waking the ring's reader (CPU).** The game's drawing thread signalled it at every move of the write pointer, 17 % of that
+     thread. Now only when it sleeps (`ring_asleep_`); not run yet.
+   - **Measure with the shaders compiled.** A change of `shader_common.glsl` empties the console's shader cache: with v1.0.3's next
+     test build the compiler took 50 to 90 % of a core for the whole session. The 10 second report now ends in "N waiting".
 5. **Load time.** The loop that unpacks the map files is new (`halo3_unpack.h`): to time on the console.
 6. **CPU in fights.** Recorded on 2027-01-01 with v1.0.3 (1020 MHz): 10 to 14 frames/s with the GPU at 35 to 46 ms, and the
    three cores full. The main thread always has work and gets 52 to 66 % of a core; the two mixers and the XMA decoder take
