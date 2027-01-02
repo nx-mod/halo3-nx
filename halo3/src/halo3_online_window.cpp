@@ -156,14 +156,15 @@ void TypeFriend() {
     std::scoped_lock lock(g_state.mutex);
     if (std::exchange(g_state.typing, true)) return;
   }
-  std::thread([] {
+  // Joined, never detached: the console's library has no pthread_detach, and std::thread ends the program when it fails.
+  // The one before is over, or `typing` would be set.
+  static std::jthread keyboard;
+  keyboard = std::jthread([] {
     const auto tag = rex::xam::ShowSwitchKeyboard("Add a friend", "Their service tag in the game, such as A12", "", 15);
-    {
-      std::scoped_lock lock(g_state.mutex);
-      g_state.typing = false;
-    }
     if (tag && !tag->empty()) FriendAction(PORT_LIVE_FRIEND_ADD, 0, *tag);
-  }).detach();
+    std::scoped_lock lock(g_state.mutex);
+    g_state.typing = false;
+  });
 #endif
 }
 
