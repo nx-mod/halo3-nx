@@ -5,17 +5,18 @@ To turn it on, and the risk of a ban, see [Multiplayer](../README.md#multiplayer
 
 ## How it finds players
 
-1. You choose a playlist. Your game makes a lobby on the server, and looks for other lobbies in the same playlist.
-2. It repeats that, each time less strict about skill, up to "Looking for any match".
-3. Meanwhile others can find your lobby. Either way, one party joins the other, and the match starts with enough players.
+1. You choose a playlist. Your game looks for other lobbies in it, each time less strict about skill, up to "Looking for any match".
+2. After about 30 seconds without one, it opens a lobby of its own that others can find, and goes on looking.
+3. Either way, one party joins the other, and the match starts with enough players.
 
-So a longer wait helps: others have to be in the **same playlist** at the **same time**.
+So **search for a few minutes without backing out**: that closes your lobby. Others have to be in the **same playlist** at the
+**same time**, and if they are in a match, wait for it to end.
 
 ## What the screen says
 
 | Text | Meaning |
 | --- | --- |
-| Population | Players in that playlist, from a file on the server; it can be old |
+| Population | Players in that playlist, you included, also those in a match already |
 | Games Found: 0 | The server gave no lobby that you can join |
 | Playlist not available | The playlists have not loaded: go back and try again |
 | All downloadable maps needed | The playlist uses some of the 13 maps that are not on the Halo 3 disc, but on ODST's second disc. [How to add them](dlc.md), untested; the game may still let you search without them |

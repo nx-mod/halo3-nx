@@ -100,7 +100,7 @@ To report a fault, set `level = "info"` under `[log]`, play until it happens, an
 
 > [!WARNING]
 > **Online play is in testing. Expect it to be unplayable for now, and expect updates.** On a console it signs in,
-> loads the playlists, makes lobbies and searches for games; no game has been found and no match played yet.
+> loads the playlists, searches, and opens a lobby that others can find; no match has been played yet.
 
 It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
 What is there: signing in, hosting, finding and joining a session, and the connection between players. Matches against PC players
