@@ -46,6 +46,7 @@ set(HALO3_SOURCES
     src/halo3_first_run.cpp  # halo3.toml and icon.jpg
     src/halo3_update.cpp  # offers the newest release at the start
     src/halo3_online.cpp  # the title's network calls, when online play is on
+    src/halo3_byte_order.cpp  # its packets, in the PC version's byte order
     online/network.cpp
     online/sessions.cpp
     online/host.c

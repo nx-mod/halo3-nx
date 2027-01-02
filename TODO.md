@@ -69,8 +69,10 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   that is the server being empty or our search is not known. No match has been played.
 - **Next on the console**: the service tag as the name, the answer to the name check (`ServerCall`), two players in a private
   custom game, then whether ranks are kept after a match.
-- **Matches with PC players**: a PC sends the fields the game copies raw from memory with their bytes the other way round
-  (player XUIDs, the skill value, nonces, parts of the addresses). To convert where the game writes and reads them.
+- **Matches with PC players**: what the two games send each other now has the same byte order (`halo3/online/byte_order.h`,
+  hooks in `halo3_byte_order.cpp`, which need `tools/codegen.sh`). Checked against the game's code by
+  `tools/tests/byte_order_test.cpp`; no match with a PC has been played. Left out: campaign co-op and film options, and the
+  bandwidth estimates in the results. A PC must also have the same map files: a joining player with others is dropped.
 - **Staying in step** with other ports through a whole match: unknown.
 - **System Link**: the client can do it; the game's calls are not joined to it.
 

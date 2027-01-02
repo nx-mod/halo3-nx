@@ -6,5 +6,6 @@ namespace halo3::online {
 
 void Start();  // once the title is loaded, before its first call
 void Stop();
+bool Running();
 
 }  // namespace halo3::online

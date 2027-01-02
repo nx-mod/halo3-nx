@@ -471,4 +471,6 @@ void Stop() {
   port_live_cleanup();  // tells the server, and waits for that a moment
 }
 
+bool Running() { return g_running; }
+
 }  // namespace halo3::online

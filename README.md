@@ -98,8 +98,8 @@ To report a fault, set `level = "info"` under `[log]`, play until it happens, an
 > loads the playlists and searches for games; no match has been played yet.
 
 It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
-What is there: signing in, hosting, finding and joining a session, and the connection between consoles. What is missing: matches
-against PC players and System Link. Campaign co-op is not planned.
+What is there: signing in, hosting, finding and joining a session, and the connection between players. Matches against PC players
+are being worked on. System Link is missing. Campaign co-op is not planned.
 
 It is off unless you turn it on in `halo3.toml`, under `[halo3]`:
 
