@@ -50,6 +50,14 @@ echo "names: $first | $second | $other | $back | $second_back"
 id=${first%% *}
 [[ $first == "$id A12" && $second =~ ^[0-9A-F]{16}\ A12\ [0-9]{4}$ && $second != "$id "* ]] || good=1
 [[ $other =~ ^[0-9A-F]{16}\ B34$ && $other != "$id "* && $back == "$first" && $second_back == "$second" ]] || good=1
+# A server without a certificate, as one on your own network.
+API_PORT=18080 RELAY_PORT=13176 STORAGE_PORT=18101 DATA_DIR=$work/data2 STORAGE_DIR=$work/storage PUBLIC_IP=127.0.0.1 \
+  node "$server/server.js" >/dev/null 2>&1 &
+pids+=($!)
+for _ in $(seq 50); do curl -s -o /dev/null http://localhost:18080/ && break; sleep 0.2; done
+plain=$(timeout 30 "$work/online_name_test" http://localhost:18080 "$work/cert.pem" "$work/name-plain" C56) || good=1
+echo "plain: $plain"
+[[ $plain =~ ^[0-9A-F]{16}\ C56$ ]] || good=1
 for p in $host $net_host $net_join; do wait $p || good=1; done
 [ $good = 0 ] && echo "online test passed" || { echo "online test FAILED"; tail -40 "$work/server.log" | cut -c1-200; }
 exit $good

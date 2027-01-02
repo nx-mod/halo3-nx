@@ -446,7 +446,7 @@ int live_host_tcp_wait_connect(live_host_socket fd, unsigned int timeout_ms)
 }
 int live_host_tcp_wait_readable(live_host_socket fd, unsigned int timeout_ms)
 {
-    return wait_for(fd, POLLIN, timeout_ms) ? LIVE_HOST_OK : LIVE_HOST_FAILED;
+    return wait_for(fd, POLLIN, timeout_ms);  // 1 when there is something to read, 0 when the time is over
 }
 int live_host_tcp_pending(live_host_socket fd, unsigned int *bytes)
 {
