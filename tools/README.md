@@ -7,7 +7,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `fase1_extraer.py` ("phase 1: extract") | Extracts an Xbox 360 ISO. `--solo-xex` takes out only `default.xex` |
 | `iso_a_ftp.py` ("ISO to FTP") | Copies an ISO's files straight to the console's FTP server. Resumable |
 | `fetch_thirdparty.py` | Fetches the SDK's third-party sources |
-| `release.sh` | Checks and publishes a release, in the form the updater reads |
+| `release.sh` | Checks and publishes a release of one game, in the form the updater reads |
 | `particles.sh` | Compiles the disc's particle programs to C++ (`halo3/generated/particles.inc`) |
 | `hot_functions.py` | From recordings of slow frames, the order the linker puts the most used functions in (`halo3/hot_functions.ld`) |
 | `tests/halo3_config_test.cpp` | Tests of adding new settings to a player's `halo3.toml` |

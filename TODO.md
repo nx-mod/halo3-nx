@@ -67,6 +67,7 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` covers the client, not the game.
 
 - On a console (2027-01-02, after v1.0.4): signing in, the service tag as the name, the playlists, making a lobby and searching work.
+  ODST signs in and opens a Firefight lobby, and Mythic sees the players of Halo 3.
   Watched through a local copy of the server: after about 30 seconds of searching the game opens a lobby, and the same search made
   as the PC game finds it; what a real PC game searches for has not been seen. The public server counts the console in its playlist. Every search found 0 games, with 6 others in the playlist: the
   server hides matches in progress and lobbies with bots. No match has been played.
@@ -99,9 +100,10 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 
 - **Halo 3: ODST** (`odst/`) plays: menu, cutscenes and the first mission, looking right, at about 20 frames/s in handheld, where a
   frame takes the GPU 44 to 51 ms. The thin bright outline of Halo 3's models is there too. With Halo 3's mixer no
-  sound came late in a run of 5 minutes. To see on the console: online play, and the VISR.
+  sound came late in a run of 5 minutes. To see on the console: the online window, a
+  Firefight match with another console, later missions, and the VISR.
 - **Halo 3: Mythic** (`mythic/`, ODST's second disc) plays: the menu and a match on Last Resort, at 16 to 27 frames/s in its first runs,
-  while it made its shaders.
+  while it made its shaders. To see on the console: the other maps.
 - **The menu's strips**: the scene of the menu comes in four strips of 160 rows, and the depth of each went into a texture of its own.
   The blur of what is out of focus only saw the first: in Mythic everything below it was blurred. They are joined now
   (`bandas_profundidad`), to see on the console, and whether the torn pieces at the top right of Halo 3's menu go too.
@@ -114,7 +116,7 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 ## For players
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
-18. **The updater** (`halo3/src/halo3_update.cpp`): its first update from one release to the next.
+18. **The updater** (`halo3/src/halo3_update.cpp`): the first update of ODST and of Mythic, from 1.0.0 to the next, which they find by their tags.
 19. **Networking** for system link.
 
 ## Code

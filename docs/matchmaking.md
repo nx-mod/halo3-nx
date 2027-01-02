@@ -1,6 +1,7 @@
 # Matchmaking
 
-How online play finds other players, what works, and how to help. It is **in testing**: no match has been played on a console yet.
+How online play finds other players, what works, and how to help. It is **in testing**: no match with other players has been played on a
+console yet.
 To turn it on, and the risk of a ban, see [Multiplayer](../README.md#multiplayer) in the README.
 
 ## How it finds players
@@ -19,6 +20,8 @@ The online window (**L + R and -**) finds players directly:
 - **Open games** lists the lobbies of players on this port with "Let anyone join my lobby" on. Each game lists its own.
 - **Friends** are added by service tag. You can invite a friend who is online to the lobby you are in; they get a notice and answer in
   the same window.
+
+Halo 3 has the window from the version after 1.0.4.
 
 This is the way to play ODST online: it has no matchmaking. Halo 3: ODST on a PC is another program, and its co-op needs all players
 to run the same one, so a match between the two is not expected to work.

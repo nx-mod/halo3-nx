@@ -67,7 +67,13 @@ Its 13 extra maps can also go into Halo 3, where Foundry has been tried: [how to
 
 ## Install
 
-This is for Halo 3, the only one with a download so far.
+The steps are for Halo 3. ODST and Mythic go the same way, with their own names:
+
+| Game | Download | Folder on the SD card | Your disc |
+| --- | --- | --- | --- |
+| Halo 3 | [`halo3-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases/latest) | `switch/halo3-nx/` | Halo 3: title `4D5307E6`, media ID `699E0227` |
+| Halo 3: ODST | [`odst-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases?q=odst-v) | `switch/odst-nx/` | ODST, disc 1: title `4D530877`, media ID `2299898F` |
+| Halo 3: Mythic | [`mythic-nx-v….zip`](https://github.com/nx-mod/halo3-nx/releases?q=mythic-v) | `switch/mythic-nx/` | ODST, disc 2: title `4D5307E6`, media ID `00D91BBA` |
 
 You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an `.iso`, and about 7 GB free on the SD card
 (14 GB while the game is copied out of the `.iso`).
@@ -92,8 +98,7 @@ You need a Switch with custom firmware (Atmosphère), your own Halo 3 disc as an
 An `.iso` over 4 GB needs an **exFAT** card. On a FAT32 card, extract the disc on a computer instead
 (`python3 tools/fase1_extraer.py "Halo 3.iso" -o game`) and copy the `game` folder beside `halo3.nro`.
 
-Only this version of the game works: title `4D5307E6`, media ID `699E0227`, a `default.xex` of 8,929,280 bytes. It is
-region-free.
+Only the discs in the table work. The `default.xex` of Halo 3's has 8,929,280 bytes, and it is region-free.
 
 ### Forwarder
 
@@ -131,7 +136,7 @@ The same buttons close it again.
 
 ### Settings and updates
 
-`halo3.toml` has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
+`halo3.toml` (`odst.toml`, `mythic.toml`) has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
 game offers newer versions at the start, with what is new in them. After installing one it restarts itself from a
 forwarder; otherwise open it again yourself; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
 touched.
@@ -148,13 +153,14 @@ others not yet.
 
 > [!WARNING]
 > **Online play is in testing. Expect it to be unplayable for now, and expect updates.** On a console it signs in,
-> loads the playlists, searches, and opens a lobby that others can find; no match has been played yet.
+> loads the playlists, searches, and opens a lobby that others can find; no match has been played yet. ODST signs in and
+> opens a Firefight lobby.
 
 It is made to use the game servers of [Halo 3 Reloaded](https://github.com/madebyjordan/halo-3-reloaded), a PC port of the game.
 What is there: signing in, hosting, finding and joining a session, and the connection between players. Matches against PC players
 are being worked on. System Link is missing. Campaign co-op is not planned.
 
-**L + R and -** opens the online window:
+**L + R and -** opens the online window (in Halo 3, from the version after 1.0.4):
 
 - **Friends**: add a player by service tag, answer requests, see who is online, and invite them to your lobby.
 - **Open games**: lobbies of players on this port who let anyone join. Turn on "Let anyone join my lobby" to be there too.
@@ -162,7 +168,7 @@ are being worked on. System Link is missing. Campaign co-op is not planned.
 Halo 3 and Mythic share players. ODST has its own, and no matchmaking: its disc only has Firefight and co-op with friends, so the
 window is how you meet.
 
-It is off unless you turn it on in `halo3.toml`, under `[halo3]`:
+It is off unless you turn it on in the game's settings file (`halo3.toml`, `odst.toml` or `mythic.toml`), under `[halo3]`:
 
 ```toml
 online = true
