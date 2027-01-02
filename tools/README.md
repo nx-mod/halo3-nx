@@ -17,6 +17,7 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `tests/extract_dlc_test.py` | The map copying tool, on a made-up disc |
 | `tests/online_test.sh <server folder>` | Online play between two programs, through a local copy of Halo 3 Reloaded's server |
 | `tests/ring_copies_test.cpp` | The command ring's runs of registers against plain loops |
+| `tests/hard_drive_test.cpp` | The folder that stands for the console's hard drive, used as the game uses it |
 | `tests/unpack_test.cpp` | The rewritten map unpacking against a plain one, on data packed by zlib |
 | `codegen.sh` | Runs the code generator on `halo3/`, then `llamadas_directas.py` and `optimize_generated.py` on the game and on its audio DLLs (`OPTIMIZE=0`: the first, and `guest_memory.py`) |
 | `optimize_generated.py` | Optimizes the generated code with an analysis of the whole program: guest registers as locals, arguments and results in ARM registers, single-precision operations in 32 bits, displaced addresses. Same results |

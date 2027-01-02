@@ -90,6 +90,8 @@ game offers newer versions at the start, with what is new in them. After install
 forwarder; otherwise open it again yourself; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
 touched.
 
+`hard_drive/` stands for the Xbox 360's hard drive: recent films are in it. Deleting it loses only those.
+
 To report a fault, set `level = "info"` under `[log]`, play until it happens, and attach the newest file of `logs/` to an
 [issue](https://github.com/nx-mod/halo3-nx/issues).
 

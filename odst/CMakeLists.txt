@@ -26,6 +26,7 @@ set(ODST_SOURCES
     ${HALO3_DIR}/src/halo3_hooks.cpp
     ${HALO3_DIR}/src/halo3_config.cpp
     ${HALO3_DIR}/src/halo3_first_run.cpp
+    ${HALO3_DIR}/src/halo3_hard_drive.cpp
 )
 add_executable(odst ${ODST_SOURCES})
 rexglue_setup_target(odst)

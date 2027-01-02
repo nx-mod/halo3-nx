@@ -18,6 +18,7 @@
 
 #include "generated/default/mythic_init.h"
 #include "halo3_first_run.h"
+#include "halo3_hard_drive.h"
 #include "halo3_settings.h"
 
 class MythicApp : public rex::app::TitleApp {
@@ -56,6 +57,7 @@ class MythicApp : public rex::app::TitleApp {
       REXLOG_INFO("[first launch] {}", rex::filesystem::first_launch::Summary());
     }
     halo3::first_run::EscribirIcono(title, rex::platform::GetExecutableFolder());
+    halo3::hard_drive::Mount(title.GetFileSystem(), rex::platform::GetExecutableFolder());
     return rex::Ok();
   }
 

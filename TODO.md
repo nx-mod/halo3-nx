@@ -87,6 +87,11 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   missing, and gets past "stats query failed") and [Spartan](https://github.com/GTTeancum/OpenH3M) (ODST's second disc on Windows, with
   ReXGlue; notes on System Link and map packages, no matchmaking).
 
+## To try on the console
+
+- **The hard drive** (`halo3/src/halo3_hard_drive.cpp`): the game keeps recent films, so the message that it needs a hard drive goes. To
+  see: a film played back in Theater, and whether the files it now writes while playing (films, checkpoints) cost frames.
+
 ## Other games
 
 - **Halo 3: ODST** (`odst/`) and **Halo 3: Mythic** (`mythic/`, ODST's second disc), their own games beside `halo3/`, with the same
