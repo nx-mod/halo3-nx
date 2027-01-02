@@ -47,7 +47,9 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
    right).
 8. **An exporting shader without its texture**: VS `2528074AC627C046` has the water ripple map (800x800, drawn by the GPU) in slot
    21 and reads zeros. Probably only left there by the water's own shader: to confirm that the program does not use it.
-9. **Wrong or missing**: the bubble shield glows too strongly along its edge; water that flickers as if rained on; the fire trail in the opening; the HUD outline
+9. **Wrong or missing**: the bubble shield glows too strongly along its edge (its shader brightens as facing^-2.5, without limit; ruled
+   out: NaN, as it takes the absolute value, and the glow target, 8 bits here too); a bright outline 1 pixel wide on guns, hands and
+   characters in some light, red specks once; water that flickers as if rained on; the fire trail in the opening; the HUD outline
    does not fade out; the gun's outline on one side only.
 10. **Loading screen**: a box with wrong colours for about a second.
 11. **Thin line** at the bottom and right edges (row 559, column 1119).
