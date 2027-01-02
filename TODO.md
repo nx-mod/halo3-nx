@@ -18,12 +18,20 @@ Runs of 2026-12-31 in the first level, with the Xbox 360's 30 frames/s as the go
 3. **Vertex ranges (CPU).** Looking up and rechecking each draw's ranges: 3.5 to 5 us a draw, 6 to 8 ms a frame (measured in
    Guilma's fork).
 4. **Copies (GPU)**: 10 to 13 ms a frame at 307 MHz.
+   - **Choosing shaders (CPU).** With the lighter versions of 2027-01-01 a draw went from about 13 to 18 us: until a version was
+     compiled, every draw searched for its stand-in again, 5 to 6 ms a frame. Now remembered (`ShaderDe`); not run yet.
+   - **The game's copy of its state (CPU).** `sub_821D5888` copies it whole for the renderer, 2.5 to 4 ms a frame of the main
+     thread. `XMemCpy` times a second way, only what changed, on the first 400 and keeps the quicker: see the log.
+   - **Particles (CPU).** VS `2528074AC627C046`: up to 143 draws a frame of about 11 particles, 80 us each. To look at next.
 5. **Load time.** The loop that unpacks the map files is new (`halo3_unpack.h`): to time on the console.
 6. **CPU in fights.** Recorded on 2027-01-01 with v1.0.3 (1020 MHz): 10 to 14 frames/s with the GPU at 35 to 46 ms, and the
    three cores full. The main thread always has work and gets 52 to 66 % of a core; the two mixers and the XMA decoder take
    117 %, above it in priority. Cheaper decoding, mixers that sleep while they wait and reads off the main thread are
    written, not measured on the console yet. Next: the particles and the mixer's small functions.
-   `MatchFirstPass` and `DeferDepthClear` almost never act: to find out why.
+   - `DeferDepthClear` never acted: each draw counted its scissor's rows (880) as in use, not the 640 it reaches, so a clear
+     looked too small, and the carries between formats took 1.7 ms of GPU a frame. Changed, not run yet; the log says why a
+     clear is refused.
+   - `MatchFirstPass` is mostly stopped by other stencil values written in between: the log now names the draws that do.
 
 Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) (CPU) and
 [halo3/RENDERER.md](halo3/RENDERER.md) (GPU).
@@ -33,8 +41,8 @@ Earlier findings: [halo3/PORTING.md](halo3/PORTING.md#14-frame-rate-in-a-match) 
 7. **To check on the console** after the last fixes: bullets and muzzle flash (the largest particle programs were never run),
    light flares through walls (occlusion is now counted by the GPU), red faces in cutscenes (uam patch 29; rocks and plants look
    right).
-8. **An exporting shader without its texture**: VS `267F070CEF014453` reads texture 21, which is not in guest memory, so it runs
-   without it. 60 to 140 draws a frame.
+8. **An exporting shader without its texture**: VS `2528074AC627C046` has the water ripple map (800x800, drawn by the GPU) in slot
+   21 and reads zeros. Probably only left there by the water's own shader: to confirm that the program does not use it.
 9. **Wrong or missing**: shallow water with missing patches (its wave textures are bound now: check on the
    console); the fire trail in the opening; the HUD outline
    does not fade out; the gun's outline on one side only.
