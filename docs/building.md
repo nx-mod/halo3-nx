@@ -58,12 +58,17 @@ A build folder only works at the path it was made in: after moving the repositor
 
 ## The other games
 
-ODST and Mythic are built the same way, with `odst` or `mythic` for `halo3`, and `ODST_LTO` or `MYTHIC_LTO` for `HALO3_LTO`. The
-particle programs take the game as a second word: `tools/particles.sh <iso or game folder> odst`.
+The others are built the same way, with `odst`, `mythic` or `essentials` for `halo3`, and `ODST_LTO`, `MYTHIC_LTO` or `ESSENTIALS_LTO` for
+`HALO3_LTO`. Essentials has no particle programs. They take the game as a second word: `tools/particles.sh <iso or game folder> odst`.
 
 | Game | Disc | `default.xex` |
 | --- | --- | --- |
 | `odst` | Halo 3: ODST, disc 1 | title `4D530877`, media ID `2299898F` |
 | `mythic` | Halo 3: ODST, disc 2 | title `4D5307E6`, media ID `00D91BBA` |
+| `essentials` | Halo 3 Essentials, disc 1 | title `4D530822`, media ID `6A31E17E` |
 
-On the SD card the program goes to `switch/odst-nx/` or `switch/mythic-nx/`, with the disc's files in `game/` or the `.iso` beside it.
+On the SD card the program goes to `switch/odst-nx/`, `switch/mythic-nx/` or `switch/essentials-nx/`, with the disc's files in `game/` or the `.iso` beside it.
+
+Essentials' disc has two programs, the menu (`default.xex`) and Warthog Launch (`h3_warthog.xex`). One `.nro` holds both, as
+[variants](https://github.com/nx-mod/rexglue-sdk-nx/blob/switch/docs/site/pages/codegen/variants.md): their settings for the codegen are `menu.toml` and
+`warthog.toml`, and `essentials/src/essentials_next_program.h` is how one starts the other.

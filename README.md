@@ -18,9 +18,10 @@ deko3d renderer.
 | [Halo 3](#halo-3) | Halo 3 | Playable, in progress: [download](https://github.com/nx-mod/halo3-nx/releases/latest) |
 | [Halo 3: ODST](#halo-3-odst) | Halo 3: ODST, disc 1 | Early: in the first mission: [download](https://github.com/nx-mod/halo3-nx/releases/tag/odst-v1.0.0) |
 | [Halo 3: Mythic](#halo-3-mythic) | Halo 3: ODST, disc 2 | Early: in a match: [download](https://github.com/nx-mod/halo3-nx/releases/tag/mythic-v1.0.0) |
+| [Halo 3 Essentials](#halo-3-essentials) | Halo 3 Essentials, disc 1 | Built, not tried on a console yet |
 
 Each is a program of its own, with its own version and [releases](https://github.com/nx-mod/halo3-nx/releases): `v…` is Halo 3,
-`odst-v…` ODST and `mythic-v…` Mythic. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
+`odst-v…` ODST, `mythic-v…` Mythic and `essentials-v…` Essentials. They share the SDK, the renderer and most fixes. Open work is in [TODO.md](TODO.md).
 
 ## Halo 3
 
@@ -64,6 +65,11 @@ The second disc of ODST: Halo 3's multiplayer with all 24 maps. Early: the menu 
 
 [Download](https://github.com/nx-mod/halo3-nx/releases/tag/mythic-v1.0.0): installed [like Halo 3](#install), with the `.iso` of disc 2 in `switch/mythic-nx/`. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 Its 13 extra maps can also go into Halo 3, where Foundry has been tried: [how to add them](docs/dlc.md).
+
+## Halo 3 Essentials
+
+The bonus disc of the Limited and Legendary Editions: the making of Halo 3 and other videos, and the minigame Warthog Launch. It has not
+been tried on a console yet, so there is no download. To build it from your own disc: [docs/building.md](docs/building.md#the-other-games).
 
 ## Install
 
@@ -136,7 +142,7 @@ The same buttons close it again.
 
 ### Settings and updates
 
-`halo3.toml` (`odst.toml`, `mythic.toml`) has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
+`halo3.toml` (`odst.toml`, `mythic.toml`, `essentials.toml`) has the settings, each with an explanation: brightness, motion blur, sound. When the console is online the
 game offers newer versions at the start, with what is new in them. After installing one it restarts itself from a
 forwarder; otherwise open it again yourself; `auto_update = false` turns that off. Your saves, in `halo3/`, are not
 touched.
@@ -189,7 +195,7 @@ The account it makes is kept in `online/`, beside the game: do not share that fo
 | Folder | Contents |
 | --- | --- |
 | `halo3/` | Halo 3: manifest, codegen fixes, hooks, graphics glue, CMake project |
-| `odst/`, `mythic/` | The same for ODST and Mythic, which use the code of `halo3/src/` |
+| `odst/`, `mythic/`, `essentials/` | The same for the other games, which use the code of `halo3/src/` |
 | `sdk/` | **Submodule** → [`rexglue-sdk-nx`](https://github.com/nx-mod/rexglue-sdk-nx) (`switch` branch): [ReXGlue](https://github.com/rexglue/rexglue-sdk) + Horizon (Switch) layer + deko3d renderer |
 | `shaders/` | Xenos shader translator |
 | `tools/` | Codegen and build scripts |

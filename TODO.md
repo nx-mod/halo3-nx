@@ -116,9 +116,10 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - **Online fields of ODST** (`odst/src/odst_byte_order.cpp`): four copies after a text of 32 characters are not understood, and the place
   of a broken glass and of a projectile that stuck are left as they are.
 - Mythic's 13 extra maps also go into Halo 3 itself ([docs/dlc.md](docs/dlc.md)).
-- **Halo 3 Essentials**, the bonus disc of the Limited and Legendary Editions (the first of the two): the making of Halo 3 and other
-  videos, with their menus. It would be a fourth program. First, from a disc: what `default.xex` is made with, and the format of the
-  videos. Not started.
+- **Halo 3 Essentials** (`essentials/`), the bonus disc of the Limited and Legendary Editions: the menu, its videos and Warthog Launch.
+  It is translated and built, and has not run on a console. To try first: the menu, a video with its sound (720p MPEG-2, decoded by the
+  program itself on the processor), Warthog Launch from the menu and the way back. Installing its gamer pictures and theme fails, as
+  there is no dashboard to use them.
 
 ## For players
 
