@@ -93,7 +93,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   passes a syntax check; it has never been built or run. Left for later: online play, the updater, and Halo 3's faster byte order,
   mixer and map unpacking (`halo3/src/halo3_byte_order.cpp`, `halo3_mixer.cpp`, `halo3_unpack.cpp`), whose functions must be found in
   ODST's code. `tools/map_addresses.py` did not find the mixing loop or the unpacking.
-- **Mythic**, ODST's second disc, needs no game of its own: Halo 3 with the extra maps is the same ([docs/dlc.md](docs/dlc.md)).
+- **Halo 3: Mythic**, ODST's second disc, as its own game too: Halo 3's multiplayer with all 24 maps. It has Halo 3's title id
+  (4D5307E6) in a slightly newer version, so Halo 3's fixes should carry over with `tools/map_addresses.py`. Nothing is translated
+  yet. Its 13 extra maps can also go into Halo 3 itself ([docs/dlc.md](docs/dlc.md)).
 
 ## For players
 
