@@ -82,6 +82,11 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - **Staying in step** with other ports through a whole match: unknown.
 - **System Link**: the client can do it; the game's calls are not joined to it.
 
+## Other games
+
+- **Halo 3: ODST** (`odst/`) and **Halo 3: Mythic** (`mythic/`, ODST's second disc), each built as its own game beside `halo3/`, with the same
+  SDK and renderer. First from each disc: its `default.xex`, to translate. The functions hooked by address must be found again in each.
+
 ## For players
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
