@@ -45,6 +45,7 @@ class MythicApp : public rex::app::TitleApp {
     REX_TRY_VOID(deko.sombras_sesgo_pendiente.Set(SettingLayer::kTitle, 0));
     REX_TRY_VOID(deko.sombra_minimo.Set(SettingLayer::kTitle, false));
     REX_TRY_VOID(deko.cielo_aplazado.Set(SettingLayer::kTitle, false));
+    REX_TRY_VOID(deko.bandas_profundidad.Set(SettingLayer::kTitle, true));
     REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/mythic"));
 

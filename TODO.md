@@ -102,8 +102,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   3's mixer, its 9 compiled particle programs, online play, and the VISR.
 - **Halo 3: Mythic** (`mythic/`, ODST's second disc) plays: the menu and a match on Last Resort, at 16 to 27 frames/s in its first runs,
   while it made its shaders.
-- **The menu's first strip**: the scene of the menu comes in four strips of 160 rows. In Mythic the top one misses the blur of what is out
-  of focus; in Halo 3 torn pieces show there, at the right. Probably one cause.
+- **The menu's strips**: the scene of the menu comes in four strips of 160 rows, and the depth of each went into a texture of its own.
+  The blur of what is out of focus only saw the first: in Mythic everything below it was blurred. They are joined now
+  (`bandas_profundidad`), to see on the console, and whether the torn pieces at the top right of Halo 3's menu go too.
 - **ODST's motion blur**: `motion_blur` does nothing there. Its pixel shader is not Halo 3's (`kDesenfoqueMovimiento` in `halo3_gpu.cpp`),
   and no shader of the disc resembles it.
 - **Online fields of ODST** (`odst/src/odst_byte_order.cpp`): four copies after a text of 32 characters are not understood, and the place

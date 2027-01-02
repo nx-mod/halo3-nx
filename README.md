@@ -55,7 +55,8 @@ There is no download yet. To build it from your own disc 1: [docs/building.md](d
 ## Halo 3: Mythic
 
 The second disc of ODST: Halo 3's multiplayer with all 24 maps. Early: the menu and a match on Last Resort run, at about 16 to
-27 frames/s on the first run, while it prepares its shaders. The sound stutters, and the top of the menu misses its blur.
+27 frames/s on the first run, while it prepares its shaders. The sound stutters, and the
+menu is too blurred below its top quarter.
 
 ![The main menu of Mythic](docs/images/mythic-menu.jpg)
 

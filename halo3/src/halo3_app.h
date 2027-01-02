@@ -57,6 +57,9 @@ class Halo3App : public rex::app::TitleApp {
     REX_TRY_VOID(deko.sombras_sesgo_pendiente.Set(SettingLayer::kTitle, 0));
     REX_TRY_VOID(deko.sombra_minimo.Set(SettingLayer::kTitle, false));
     REX_TRY_VOID(deko.cielo_aplazado.Set(SettingLayer::kTitle, false));
+    // The main menu comes in four strips: their depth goes into one texture, or the blur of what is out of focus only sees the
+    // first and blurs the rest.
+    REX_TRY_VOID(deko.bandas_profundidad.Set(SettingLayer::kTitle, true));
 
     // A diagnostic that slows a frame in every 20 s: only when halo3.toml asks for it.
     REX_TRY_VOID(deko.perfil_gpu_s.Set(SettingLayer::kTitle, 0));
