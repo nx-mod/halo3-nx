@@ -1,7 +1,6 @@
 # Downloadable maps
 
-**Not tried on a console yet.** These steps should work from how the game and the SDK look for maps. If you try them, please open an
-issue and say how it went.
+Foundry loads on a console this way; the other maps have not been tried yet. If one fails, please open an issue.
 
 The second disc of Halo 3: ODST (Halo 3: Mythic) has the 13 maps that were downloads: Rat's Nest, Standoff, Foundry, Ghost Town,
 Blackout, Avalanche, Cold Storage, Assembly, Sandbox, Orbital, Longshore, Citadel and Heretic.
