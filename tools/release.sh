@@ -1,18 +1,19 @@
 #!/bin/bash
-# release.sh <halo3 | odst | mythic> <notes.md> [--publish]: a release of one game. It makes a draft with its program and pushes its
+# release.sh <halo3 | odst | mythic | essentials> <notes.md> [--publish]: a release of one game. It makes a draft with its program and pushes its
 # tag; .github/workflows/release.yml then checks it, adds the other files and publishes it. Without --publish it only checks.
 # Each game has its own version, <GAME>_VERSION in <game>/CMakeLists.txt, and its own tags: v<version> for Halo 3, odst-v<version>,
-# mythic-v<version>. Raise the version, build and push `switch` first.
+# mythic-v<version>, essentials-v<version>. Raise the version, build and push `switch` first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=nx-mod/halo3-nx
-usage="usage: tools/release.sh <halo3 | odst | mythic> <notes.md> [--publish]"
+usage="usage: tools/release.sh <halo3 | odst | mythic | essentials> <notes.md> [--publish]"
 game=${1:?$usage}
 notes=${2:?$usage}
 case $game in
     halo3) title="Halo 3" prefix=v nro=halo3/out/lto/halo3.nro ;;
     odst) title="Halo 3: ODST" prefix=odst-v nro=odst/out/nx/odst.nro ;;
     mythic) title="Halo 3: Mythic" prefix=mythic-v nro=mythic/out/nx/mythic.nro ;;
+    essentials) title="Halo 3 Essentials" prefix=essentials-v nro=essentials/out/nx/essentials.nro ;;
     *) echo "$usage" >&2; exit 1 ;;
 esac
 version=$(sed -n "s/^set(${game^^}_VERSION \"\(.*\)\")\$/\1/p" "$game/CMakeLists.txt")

@@ -1,12 +1,12 @@
 name: Release
 
-# Pushing a game's tag publishes that version of it: v<version> for Halo 3, odst-v<version>, mythic-v<version>. The draft release
-# of the same name, which tools/release.sh made with the game's program in it, is checked, gets its other files and goes public.
+# Pushing a game's tag publishes that version of it: v<version> for Halo 3, odst-v<version>, mythic-v<version>, essentials-v<version>. The
+# draft release of the same name, which tools/release.sh made with the game's program in it, is checked, gets its other files and goes public.
 # The programs cannot be built here: their code is generated from the player's disc, which is not in this repository.
 
 on:
   push:
-    tags: ["v*", "odst-v*", "mythic-v*"]
+    tags: ["v*", "odst-v*", "mythic-v*", "essentials-v*"]
 
 permissions:
   contents: write
@@ -32,6 +32,7 @@ jobs:
             v*) game=halo3 version=${TAG#v} ;;
             odst-v*) game=odst version=${TAG#odst-v} ;;
             mythic-v*) game=mythic version=${TAG#mythic-v} ;;
+            essentials-v*) game=essentials version=${TAG#essentials-v} ;;
           esac
           printf 'GAME=%s\nVERSION=%s\n' "$game" "$version" >> "$GITHUB_ENV"
 
