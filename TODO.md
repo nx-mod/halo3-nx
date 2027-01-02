@@ -84,8 +84,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 
 ## Other games
 
-- **Halo 3: ODST** (`odst/`) and **Halo 3: Mythic** (`mythic/`, ODST's second disc), each built as its own game beside `halo3/`, with the same
-  SDK and renderer. ODST comes first. First from each disc: its `default.xex`, to translate. The functions hooked by address must be found again in each.
+- **Halo 3: ODST** (`odst/`), built as its own game beside `halo3/`, with the same SDK and renderer. First its disc's `default.xex`, to
+  translate; the functions hooked by address must be found again in it. Its second disc, Mythic, needs no game of its own: Halo 3 with
+  the extra maps is the same ([docs/dlc.md](docs/dlc.md)).
 
 ## For players
 
