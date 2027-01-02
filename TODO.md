@@ -72,7 +72,8 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - **Matches with PC players**: a PC sends the fields the game copies raw from memory with their bytes the other way round
   (player XUIDs, the skill value, nonces, parts of the addresses). To convert where the game writes and reads them.
 - **Staying in step** with other ports through a whole match: unknown.
-- **Playlists and files** of the server (title storage).
+- **Playlists and files** of the server (title storage): the game now gets the list of title servers (`ListTitleServers`) and
+  should load them from there; not run yet.
 - **System Link**: the client can do it; the game's calls are not joined to it.
 
 ## For players

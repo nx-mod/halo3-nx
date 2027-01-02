@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstring>
 #include <filesystem>
+#include <optional>
 #include <string>
 
 #include <rex/kernel/heap.h>
@@ -23,6 +24,7 @@
 #include "halo3_settings.h"
 #include "halo3_update_roots.h"
 #include "kernel/xam/forward.h"
+#include "xam/enumerator_object.h"
 #include "xam/xam_state.h"
 extern "C" {
 #include "../online/reloaded/online/lan.h"
@@ -119,7 +121,7 @@ struct Replacement {
 };
 
 extern Replacement g_calls[];
-enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege };
+enum { kMessage, kMessageEx, kMessageNow, kXuid, kSignInState, kSignInInfo, kName, kPrivilege, kEnumerator };
 
 // The messages to XGI. 000B0006 and 000B0007 tell what the player is doing; the others are of a session.
 bool Message(u32 app, u32 message, u32 buffer, u32 overlapped, u32* result) {
@@ -156,6 +158,45 @@ void StartRequest(PPCContext& __restrict ctx, u8* base) {
   } else {
     g_calls[kCall].before(ctx, base);
   }
+}
+
+// The title's list of title servers (XTitleServerCreateEnumerator): where it gets the matchmaking playlists.
+struct TitleServer {
+  Be<u32> address, flags;
+  char services[200];
+};
+static_assert(sizeof(TitleServer) == 208);
+
+constexpr u32 kLiveBase = 0xFC, kTitleServersOpen = 0x00058039;
+
+u32 ListTitleServers(u32 user, u32 close, u32 extra, u32 items, u32 flags, u32 handle) {
+  // Filled when the title reads it, on the thread that completes its calls: the first time it can wait for the server.
+  auto write = [items, list = std::optional<rex::xam::StaticItemList>()](u32, u8* to, u32* written) mutable -> u32 {
+    if (!list) {
+      list.emplace(items, sizeof(TitleServer));
+      port_live_title_server found[16];
+      int count = 0;
+      const int error = port_live_fetch_title_servers(0, found, int(std::size(found)), &count);
+      for (int i = 0; !error && i < count; ++i) {
+        auto* const server = list->Append<TitleServer>();
+        server->address = found[i].address;
+        server->flags = found[i].flags;
+        // Empty is every service to the title; what is not has to be a list of its three-letter codes.
+        if (std::strcmp(found[i].description, "bungie") != 0) {
+          std::memcpy(server->services, found[i].description, sizeof(server->services) - 1);
+        }
+      }
+      REXLOG_INFO("[online] title servers: {}{}", list->GetItemCount(), error ? " (the server did not answer)" : "");
+    }
+    return list->Write(to, written);
+  };
+  rex::kernel::X_HANDLE made = 0;
+  const auto status = rex::xam::CreateEnumerator(
+      &made, {.user_index = user, .app_id = kLiveBase, .open_message = kTitleServersOpen, .close_message = close, .flags = flags},
+      rex::xam::EnumeratorObject(items, sizeof(TitleServer), std::move(write)), extra);
+  if (status != rex::kernel::X_STATUS_SUCCESS) return 8;  // ERROR_NOT_ENOUGH_MEMORY
+  *At<Be<u32>>(handle) = made;
+  return 0;
 }
 
 struct SignInInfo {
@@ -232,6 +273,15 @@ Replacement g_calls[] = {
          ctx.r3.u64 = 0;
        } else {
          g_calls[kPrivilege].before(ctx, base);
+       }
+     },
+     nullptr},
+    {"__imp__XamCreateEnumeratorHandle",
+     [](PPCContext& __restrict ctx, u8* base) {
+       if (R(4) == kLiveBase && R(5) == kTitleServersOpen && R(8) && R(10)) {
+         ctx.r3.u64 = ListTitleServers(R(3), R(6), R(7), R(8), R(9), R(10));
+       } else {
+         g_calls[kEnumerator].before(ctx, base);
        }
      },
      nullptr},
