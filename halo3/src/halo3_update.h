@@ -8,10 +8,16 @@
 
 namespace halo3::update {
 
-// Asks GitHub for the newest release. If it is newer than this program the player is asked, and a yes downloads its
-// halo3.nro, checks it against the release's SHA256SUMS.txt and puts it in this program's place for the next start.
-// Without internet, or with `auto_update = false` in halo3.toml, it does nothing. `program`: this NRO.
-void Offer(const std::filesystem::path& program, const std::filesystem::path& settings);
+// Which of the release's programs this one is. The three games share the releases and their version.
+struct Game {
+  const char* file;  // "halo3.nro"
+  const char* name;  // "Halo 3", for the player
+};
+
+// Asks GitHub for the newest release. If it is newer than this program and has this game's file, the player is asked, and a
+// yes downloads it, checks it against the release's SHA256SUMS.txt and puts it in this program's place for the next start.
+// Without internet, or with `auto_update = false` in the settings file, it does nothing. `program`: this NRO.
+void Offer(const Game& game, const std::filesystem::path& program, const std::filesystem::path& settings);
 
 // What of it needs no console (tools/tests/halo3_update_test.cpp).
 // "v1.2.3" or "1.2.3" against another: > 0 if `a` is newer, 0 if they are equal or either is not a version.

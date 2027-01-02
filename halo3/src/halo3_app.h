@@ -24,8 +24,9 @@
 #include "generated/default/halo3_init.h"
 #include "halo3_first_run.h"
 #include "halo3_hard_drive.h"
-#include "halo3_online.h"
+#include "halo3_online_window.h"
 #include "halo3_settings.h"
+#include "halo3_title_online.h"
 #include "halo3_update.h"
 
 class Halo3App : public rex::app::TitleApp {
@@ -64,7 +65,7 @@ class Halo3App : public rex::app::TitleApp {
     REX_TRY_VOID(REX_PATHS().user_root.SetText(SettingLayer::kTitle, "{app.root}/halo3"));
 
     halo3::first_run::EscribirAjustes(REX_PATHS().config_file.Get(), settings);
-    halo3::update::Offer(rex::platform::GetExecutablePath(), REX_PATHS().config_file.Get());
+    halo3::update::Offer({"halo3.nro", "Halo 3"}, rex::platform::GetExecutablePath(), REX_PATHS().config_file.Get());
     if (const auto game = FindGame(); !game.empty()) {
       REX_TRY_VOID(GetTitleRuntime().GetTitlePaths().game_root.Set(SettingLayer::kTitle, game));
     }
@@ -78,7 +79,8 @@ class Halo3App : public rex::app::TitleApp {
     }
     halo3::first_run::EscribirIcono(title, rex::platform::GetExecutableFolder());
     halo3::hard_drive::Mount(title.GetFileSystem(), rex::platform::GetExecutableFolder());
-    halo3::online::Start();
+    halo3::online::Start(halo3::online::kGame);
+    if (halo3::online::Running()) halo3::online::window::Add(GetUI());
     return rex::Ok();
   }
   void OnTitleUnload(rex::kernel::TitleRuntime& title) override {

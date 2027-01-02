@@ -118,7 +118,6 @@ namespace {
 
 constexpr char kLatest[] = "https://github.com/nx-mod/halo3-nx/releases/latest";
 constexpr char kDownload[] = "https://github.com/nx-mod/halo3-nx/releases/download/";
-constexpr char kFile[] = "halo3.nro";
 constexpr int kTimeoutSeconds = 8;
 constexpr size_t kPiece = 64 * 1024;
 
@@ -307,19 +306,18 @@ void PrintNew(const std::string& tag, Screen& screen) {
   screen.Print(out + "\x1b[1;1H");
 }
 
-// Downloads the release's program to `target`. Empty if it arrived whole, otherwise what went wrong.
-std::string Download(const std::string& tag, const std::filesystem::path& target, Screen& screen) {
+// The checksum of a file of the release; empty if the release does not have it, or cannot be read.
+std::string SumInRelease(const std::string& tag, const char* file) {
   std::string list;
-  const std::string base = kDownload + tag + "/";
-  if (!Fetch(base + "SHA256SUMS.txt", [&](const char* data, size_t n, long long) {
-        list.append(data, n);
-        return list.size() < kPiece;
-      })) {
-    return "The release's list of files could not be read.";
-  }
-  const std::string wanted = SumOf(list, kFile);
-  if (wanted.empty()) return "The release has no halo3.nro.";
+  const bool read = Fetch(kDownload + tag + "/SHA256SUMS.txt", [&](const char* data, size_t n, long long) {
+    list.append(data, n);
+    return list.size() < kPiece;
+  });
+  return read ? SumOf(list, file) : std::string();
+}
 
+// Downloads the release's program to `target`. Empty if it arrived whole, otherwise what went wrong.
+std::string Download(const std::string& url, const std::string& wanted, const std::filesystem::path& target, Screen& screen) {
   std::FILE* file = std::fopen(target.string().c_str(), "wb");
   if (!file) return "The SD card cannot be written.";
   std::setvbuf(file, nullptr, _IOFBF, 512 * 1024);
@@ -327,7 +325,7 @@ std::string Download(const std::string& tag, const std::filesystem::path& target
   sha256ContextCreate(&sha);
   long long got = 0, shown = -1;
   bool stopped = false, full = false;
-  const bool arrived = Fetch(base + kFile, [&](const char* data, size_t n, long long total) {
+  const bool arrived = Fetch(url, [&](const char* data, size_t n, long long total) {
     if (std::fwrite(data, 1, n, file) != n) {
       full = true;
       return false;
@@ -390,15 +388,17 @@ bool IsForwarder() {
 }
 
 // True if the new version is in place and the program should start again.
-bool AskAndInstall(const std::filesystem::path& program) {
+bool AskAndInstall(const Game& game, const std::filesystem::path& program) {
   const std::string tag = LatestTag();
   if (Compare(tag, HALO3_VERSION) <= 0) return false;
+  const std::string sum = SumInRelease(tag, game.file);
+  if (sum.empty()) return false;  // a release without this game
   Screen screen;
   PrintNew(tag, screen);
-  screen.Print("\n  Halo 3: version " + tag + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
+  screen.Print("\n  " + std::string(game.name) + ": version " + tag + " is out. You have v" HALO3_VERSION ".\n\n  A: update now\n  B: not now\n\n");
   if (!screen.Accepted()) return false;
   const std::filesystem::path fresh = program.string() + ".new";
-  std::string wrong = Download(tag, fresh, screen);
+  std::string wrong = Download(kDownload + tag + "/" + game.file, sum, fresh, screen);
   if (wrong.empty() && !Install(fresh, program)) wrong = "The new version could not be put in place.";
   if (wrong.empty() && IsForwarder()) {
     screen.Print("\n\n  Updated. Starting the new version...\n");
@@ -417,7 +417,7 @@ bool AskAndInstall(const std::filesystem::path& program) {
 
 }  // namespace
 
-void Offer(const std::filesystem::path& program, const std::filesystem::path& settings) {
+void Offer(const Game& game, const std::filesystem::path& program, const std::filesystem::path& settings) {
   if (program.extension() != ".nro") return;
   {
     std::ifstream file(settings.string());
@@ -426,7 +426,7 @@ void Offer(const std::filesystem::path& program, const std::filesystem::path& se
   if (!Online() || R_FAILED(socketInitializeDefault())) return;
   bool restart = false;
   if (R_SUCCEEDED(sslInitialize(1))) {
-    restart = AskAndInstall(program);
+    restart = AskAndInstall(game, program);
     sslExit();
   }
   socketExit();
@@ -436,7 +436,7 @@ void Offer(const std::filesystem::path& program, const std::filesystem::path& se
 
 #else
 
-void Offer(const std::filesystem::path&, const std::filesystem::path&) {}
+void Offer(const Game&, const std::filesystem::path&, const std::filesystem::path&) {}
 
 #endif
 

@@ -47,9 +47,12 @@ set(HALO3_SOURCES
     src/halo3_hard_drive.cpp  # where the game keeps recent films
     src/halo3_update.cpp  # offers the newest release at the start
     src/halo3_online.cpp  # the title's network calls, when online play is on
+    src/halo3_online_window.cpp  # friends, invites and open games
+    src/halo3_title_online.cpp  # where Halo 3 keeps what they need
     src/halo3_byte_order.cpp  # its packets, in the PC version's byte order
     online/network.cpp
     online/sessions.cpp
+    online/invites.cpp
     online/host.c
     online/reloaded/online/lan.c  # Halo 3 Reloaded's client, as it is there
     online/reloaded/online/live.c
