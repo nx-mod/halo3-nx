@@ -86,7 +86,10 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 - **Friends in the game's own lists**: the title's friends enumerator (message 00058020) and what friends are doing. For now they are in
   the online window (`halo3/src/halo3_online_window.cpp`).
 - **Everybody online**: the server only says how many players there are, not who. The window lists open lobbies instead.
-- **System Link**: the client can do it; the game's calls are not joined to it.
+- **LAN play (System Link)**, for the three games: consoles on the same network find each other and play, without a server or an
+  account. The client has the local part (`halo3/online/reloaded/online/lan.h`: broadcasts, one UDP port, 3074). Missing: starting it
+  with `online = false`, and the game's System Link lobby and search joined to it. Halo 3 and Mythic should meet; ODST has its own.
+  To test: two consoles on one Wi-Fi.
 - **Projects worth reading**: [Sunrise](https://github.com/Blam-Network/sunrise_plugin) (modded Xbox 360s; lets Halo 3 search with maps
   missing, and gets past "stats query failed") and [Spartan](https://github.com/GTTeancum/OpenH3M) (ODST's second disc on Windows, with
   ReXGlue; notes on System Link and map packages, no matchmaking).
@@ -117,7 +120,7 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
 
 17. **All shaders at the first start**, from the player's own files, with a loading bar. Now each is made when it first appears.
 18. **The updater** (`halo3/src/halo3_update.cpp`): the first update of ODST and of Mythic, from 1.0.0 to the next, which they find by their tags.
-19. **Networking** for system link.
+19. **LAN play**: see [Online play](#online-play).
 
 ## Code
 
