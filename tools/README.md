@@ -22,6 +22,8 @@ Scripts that extract the game, translate it and check the result. The names are 
 | `optimize_generated.py` | Optimizes the generated code with an analysis of the whole program: guest registers as locals, arguments and results in ARM registers, single-precision operations in 32 bits, displaced addresses. Same results |
 | `llamadas_directas.py` ("direct calls") | Turns calls between recompiled functions without a hook into direct calls |
 | `find_gaps.py`, `gap_classify.py`, `pointer_fixpoint.py` | Find functions the code generator missed |
+| `map_addresses.py` | Finds one game's functions in another built from the same code, and carries a codegen file's addresses over: how ODST got Halo 3's |
+| `jump_tables.py` | Lists the jump tables of a game's code, for `switch_tables.toml` |
 | `lee_antes.py` ("read before") | Lists the non-volatile registers each function reads before writing ([why](../docs/toolchain.md#registers-as-c-locals)) |
 | `extract_dlc.py` | Copies the 13 downloadable maps from ODST's second disc ([dlc.md](../docs/dlc.md)) |
 | `calientes.py` ("hot ones") | Resolves the samples of `rex_perfil.log` to functions, hottest first |
