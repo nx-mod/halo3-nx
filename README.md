@@ -20,6 +20,8 @@ original runs at 30 frames/s. Measured with v1.0.3 in the first levels, as avera
 | --- | --- | --- | --- |
 | 460 MHz (set by hand) | 18 to 30 frames/s | 10 to 18 frames/s | about 29 frames/s |
 
+It plays better overclocked.
+
 **To see the frame rate, press L + R + Up in the game**; the same buttons hide it. To have it on from the start, set
 `fps_overlay = true` in `halo3.toml`.
 
