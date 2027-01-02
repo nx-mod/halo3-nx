@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 # The version of this game: a release is the tag mythic-v<version>, and the updater compares it with this one.
-set(MYTHIC_VERSION "1.0.0")
+set(MYTHIC_VERSION "1.0.1")
 project(mythic VERSION ${MYTHIC_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)

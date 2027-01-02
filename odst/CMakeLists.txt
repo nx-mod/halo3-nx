@@ -2,7 +2,7 @@
 
 cmake_minimum_required(VERSION 3.25)
 # The version of this game: a release is the tag odst-v<version>, and the updater compares it with this one.
-set(ODST_VERSION "1.0.0")
+set(ODST_VERSION "1.0.1")
 project(odst VERSION ${ODST_VERSION} LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
