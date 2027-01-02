@@ -83,6 +83,9 @@ In testing ([README](README.md#multiplayer)). `tools/tests/online_test.sh` cover
   bandwidth estimates in the results. A PC must also have the same map files: a joining player with others is dropped.
 - **Staying in step** with other ports through a whole match: unknown.
 - **System Link**: the client can do it; the game's calls are not joined to it.
+- **Projects worth reading**: [Sunrise](https://github.com/Blam-Network/sunrise_plugin) (modded Xbox 360s; lets Halo 3 search with maps
+  missing, and gets past "stats query failed") and [Spartan](https://github.com/GTTeancum/OpenH3M) (ODST's second disc on Windows, with
+  ReXGlue; notes on System Link and map packages, no matchmaking).
 
 ## Other games
 
